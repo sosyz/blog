@@ -14,7 +14,7 @@ import {
   feedItemFooter,
   noteRights,
 } from "@/lib/seo/copyright";
-import { feedDiagrams } from "@/lib/seo/feed-html";
+import { feedDiagrams, feedTerms } from "@/lib/seo/feed-html";
 import { renderPostHtml } from "@/lib/seo/render";
 import {
   AUTHOR,
@@ -45,7 +45,7 @@ export const GET: APIRoute = async () => {
   const items = await Promise.all(
     posts.map(async (post) => ({
       categories: [...new Set([post.data.topic, ...post.data.tags])],
-      content: `${feedDiagrams(await renderPostHtml(post), noteUrl(post.id))}${feedItemFooter(noteUrl(post.id))}`,
+      content: `${feedTerms(feedDiagrams(await renderPostHtml(post), noteUrl(post.id)))}${feedItemFooter(noteUrl(post.id))}`,
       customData: [
         `<dc:creator>${escapeXml(AUTHOR.name)}</dc:creator>`,
         `<dc:rights>${escapeXml(noteRights(post.data.pubDate))}</dc:rights>`,

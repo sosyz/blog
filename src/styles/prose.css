@@ -768,6 +768,236 @@
   margin-top: 6px;
 }
 
+/* ---------- bilingual notes: > [!en] and [术语]{English | 解释} ---------- */
+
+/* 对照原文 toggle, first in the body; the script removes `hidden`. */
+.post-body .bi-bar {
+  display: flex;
+  justify-content: flex-end;
+  margin: 0 0 10px;
+}
+
+/* Without the script the toggle does nothing, so it stays away. */
+.post-body .bi-bar[hidden] {
+  display: none;
+}
+
+/* The bar takes the first-child slot; keep a leading heading's margin. */
+.post-body > .bi-bar + h1,
+.post-body > .bi-bar + h2 {
+  margin-top: 8px;
+}
+
+.post-body .bi-toggle {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  min-height: 32px;
+  padding: 2px 10px;
+  font-family: var(--hand);
+  font-size: 14px;
+  color: var(--pencil);
+  cursor: pointer;
+  background: var(--slip);
+  border: 1px solid var(--edge);
+  border-radius: 3px;
+  transition:
+    color var(--dur-fast) var(--out),
+    border-color var(--dur-fast) var(--out);
+}
+
+/* A hand-drawn tick box: ticked while the originals show. */
+.post-body .bi-toggle::before {
+  display: inline-grid;
+  place-content: center;
+  width: 14px;
+  height: 14px;
+  font-size: 12px;
+  line-height: 1;
+  content: "";
+  border: 1.3px solid var(--pencil);
+  border-radius: 3px 2px 3px 2px;
+}
+
+.post-body .bi-toggle[aria-pressed="true"]::before {
+  color: var(--stamp-ink);
+  content: "✓";
+}
+
+.post-body .bi-toggle:hover {
+  color: var(--ink);
+  border-color: var(--field-line);
+}
+
+/* The original sits right under its translation, in pencil. */
+.post-body .orig {
+  padding: 2px 0 2px 14px;
+  margin: -4px 0 18px;
+  font-family: var(--body);
+  color: var(--pencil);
+  border-left: 2px dashed var(--faint-mark);
+}
+
+.post-body .orig::before {
+  display: block;
+  font-family: var(--hand);
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--faint);
+  content: "原文";
+}
+
+.post-body blockquote.orig p,
+.post-body blockquote.orig li {
+  font-family: var(--body);
+  font-size: 15px;
+  line-height: 1.75;
+  overflow-wrap: break-word;
+}
+
+/* A heading's original: one quiet line under the heading. */
+.post-body > h2 + .orig,
+.post-body > h3 + .orig {
+  margin-top: -6px;
+}
+
+.post-body > h2 + blockquote.orig p,
+.post-body > h3 + blockquote.orig p {
+  font-size: 14px;
+}
+
+.post-body[data-originals-off] .orig {
+  display: none;
+}
+
+/* Term notes. The word is a button with a dotted pencil underline; its note
+ * is a small paper slip under it. */
+/* nowrap keeps closing punctuation after the term on its line. */
+.post-body .term {
+  position: relative;
+  white-space: nowrap;
+}
+
+.post-body .term-btn {
+  padding: 0;
+  font: inherit;
+  color: inherit;
+  text-decoration: underline dotted var(--field-line);
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 4px;
+  cursor: help;
+  background: none;
+  border: 0;
+}
+
+.post-body .term-btn:hover,
+.post-body .term-btn[aria-expanded="true"] {
+  text-decoration-color: var(--stamp);
+}
+
+.post-body .term-pop {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 50%;
+  z-index: 3;
+  visibility: hidden;
+  width: max-content;
+  max-width: min(280px, 70vw);
+  padding: 8px 12px 9px;
+  font-family: var(--body);
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 1.65;
+  color: var(--ink);
+  text-align: left;
+  text-indent: 0;
+  white-space: normal;
+  background: var(--slip);
+  border: 1px solid var(--edge);
+  border-radius: 2px;
+  box-shadow: var(--shadow-float);
+  opacity: 0;
+  translate: calc(-50% + var(--term-shift, 0px)) 3px;
+  transition:
+    opacity var(--dur-fast) var(--out),
+    translate var(--dur-fast) var(--out),
+    visibility 0s linear var(--dur-fast);
+}
+
+.post-body .term-pop.is-above {
+  top: auto;
+  bottom: calc(100% + 6px);
+  translate: calc(-50% + var(--term-shift, 0px)) -3px;
+}
+
+.post-body .term-pop b {
+  font-weight: 700;
+  color: var(--pencil);
+}
+
+.post-body .term:hover .term-pop,
+.post-body .term-btn:focus-visible + .term-pop,
+.post-body .term-btn[aria-expanded="true"] + .term-pop {
+  visibility: visible;
+  opacity: 1;
+  translate: calc(-50% + var(--term-shift, 0px)) 0;
+  transition:
+    opacity var(--dur-fast) var(--out),
+    translate var(--dur-fast) var(--out);
+}
+
+.post-body
+  .term.is-dismissed
+  .term-btn:not([aria-expanded="true"])
+  + .term-pop {
+  visibility: hidden;
+  opacity: 0;
+}
+
+/* Glossary at the end: every term in order of first use. */
+.post-body .glossary {
+  padding-top: 14px;
+  margin: 32px 0 8px;
+  border-top: 1px dashed var(--edge);
+}
+
+.post-body .glossary h2 {
+  margin: 0 0 10px;
+  font-family: var(--hand);
+  font-size: 18px;
+  font-weight: 400;
+  color: var(--pencil);
+}
+
+.post-body .glossary dl {
+  margin: 0;
+}
+
+.post-body .glossary dl > div {
+  padding: 6px 0;
+  border-bottom: 1px dashed var(--edge);
+}
+
+.post-body .glossary dt {
+  display: inline;
+  font-size: 16px;
+}
+
+.post-body .glossary .gl-en {
+  display: inline;
+  margin: 0 0 0 10px;
+  font-size: 15px;
+  font-style: italic;
+  color: var(--pencil);
+}
+
+.post-body .glossary .gl-note {
+  margin: 2px 0 0;
+  font-size: 14px;
+  line-height: 1.7;
+  color: var(--faint);
+}
+
 /* ---------- narrow screens ---------- */
 
 @media (max-width: 640px) {

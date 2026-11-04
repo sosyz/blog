@@ -1,0 +1,149 @@
+import { describe, expect, test } from "bun:test";
+import { createSatteriMarkdownProcessor } from "@astrojs/markdown-satteri";
+import {
+  bilingualOriginals,
+  parseTerm,
+  plainTermNotes,
+  termNotes,
+} from "../src/lib/markdown/bilingual";
+import { shikiConfig } from "../src/lib/markdown/plugins";
+import { feedTerms } from "../src/lib/seo/feed-html";
+
+const FILE = new URL("file:///blog/src/posts/demo-note.md");
+const FENCE = "```";
+
+const renderer = createSatteriMarkdownProcessor({
+  features: { gfm: { footnotes: { backLabel: "回到", label: "注释" } } },
+  hastPlugins: [bilingualOriginals, termNotes],
+  shikiConfig,
+  syntaxHighlight: { excludeLangs: ["math", "mermaid"], type: "shiki" },
+});
+
+const render = async (markdown: string) => {
+  const { code } = await (await renderer).render(markdown, { fileURL: FILE });
+  return code;
+};
+
+describe("bilingualOriginals", () => {
+  test("a [!en] quote becomes the original, with lang and no comments", async () => {
+    const html = await render(
+      "译文。\n\n> [!en]\n> The *original*.\n>\n> Second.\n"
+    );
+    expect(html).toContain(
+      '<blockquote class="orig" data-no-annotate="" lang="en"><p>The <em>original</em>.</p><p>Second.</p></blockquote>'
+    );
+    expect(html).not.toContain("[!en]");
+  });
+
+  test("text on the marker line is kept (a heading's original)", async () => {
+    const html = await render("## 标题\n\n> [!en] A heading\n");
+    expect(html).toContain('lang="en"><p>A heading</p></blockquote>');
+  });
+
+  test("a note with originals starts with the hidden 对照原文 toggle", async () => {
+    const html = await render("译文。\n\n> [!en]\n> Original.\n");
+    expect(
+      html.startsWith(
+        '<div class="bi-bar" data-no-annotate="" hidden><button aria-pressed="true" class="bi-toggle" type="button">对照原文</button></div>'
+      )
+    ).toBe(true);
+  });
+
+  test("ordinary quotes and notes without originals are left alone", async () => {
+    const html = await render("> just a quote\n");
+    expect(html).toContain("<blockquote>");
+    expect(html).not.toContain("bi-bar");
+  });
+});
+
+describe("termNotes", () => {
+  test("a term becomes a button with its note", async () => {
+    const html = await render(
+      "这是[认知投降]{cognitive surrender | 把判断交出去}。\n"
+    );
+    expect(html).toContain(
+      '<span class="term"><button aria-controls="term-1" aria-describedby="term-1" aria-expanded="false" class="term-btn" type="button">认知投降</button><span class="term-pop" id="term-1" role="tooltip"><b lang="en">cognitive surrender</b> 把判断交出去</span>。</span>'
+    );
+  });
+
+  test("code and links keep the syntax as written", async () => {
+    const html = await render(
+      `\`[a]{b}\` 和 [**[c]{d}**](https://example.com)\n\n${FENCE}md\n这是[术语]{English | 解释}\n${FENCE}\n`
+    );
+    expect(html).toContain("<code>[a]{b}</code>");
+    expect(html).toContain("[c]{d}");
+    // Shiki splits the fence into tokens, but the braces stay.
+    expect(html).toContain("{English | 解释}");
+    expect(html).not.toContain("term-btn");
+  });
+
+  test("a glossary of every term goes before the footnotes", async () => {
+    const html = await render(
+      "[甲]{alpha | 一}，[乙]{只有解释}，又是[甲]{alpha}。[^1]\n\n[^1]: 注\n"
+    );
+    const glossary = html.indexOf('<section aria-labelledby="glossary"');
+    expect(glossary).toBeGreaterThan(0);
+    expect(glossary).toBeLessThan(html.indexOf("data-footnotes"));
+    expect(html).toContain(
+      '<dl><div><dt>甲</dt><dd class="gl-en" lang="en">alpha</dd><dd class="gl-note">一</dd></div><div><dt>乙</dt><dd class="gl-note">只有解释</dd></div></dl>'
+    );
+    // Ids stay unique when a term is used twice.
+    expect(html).toContain('id="term-3"');
+  });
+
+  test("no glossary without terms", async () => {
+    expect(await render("普通段落。\n")).not.toContain("glossary");
+  });
+});
+
+describe("parseTerm", () => {
+  test("English and note, either separator", () => {
+    expect(parseTerm("词", "en | 解释")).toEqual({
+      en: "en",
+      note: "解释",
+      term: "词",
+    });
+    expect(parseTerm("词", "en｜解释")).toEqual({
+      en: "en",
+      note: "解释",
+      term: "词",
+    });
+  });
+
+  test("no separator: all note; empty note: English only", () => {
+    expect(parseTerm("词", "解释")).toEqual({
+      en: "",
+      note: "解释",
+      term: "词",
+    });
+    expect(parseTerm("词", "en |")).toEqual({ en: "en", note: "", term: "词" });
+  });
+});
+
+describe("plainTermNotes", () => {
+  test("terms read as plain text in the .md copy", () => {
+    expect(
+      plainTermNotes("这是[认知投降]{cognitive surrender | 交出去}。")
+    ).toBe("这是认知投降（cognitive surrender：交出去）。");
+    expect(plainTermNotes("[乙]{只有解释}")).toBe("乙（只有解释）");
+  });
+
+  test("code is left as written", () => {
+    const fenced = `${FENCE}ts\nconst a = [x]{y};\n${FENCE}`;
+    expect(plainTermNotes(fenced)).toBe(fenced);
+    expect(plainTermNotes("`[a]{b}` 和 [甲]{一}")).toBe("`[a]{b}` 和 甲（一）");
+  });
+});
+
+describe("feedTerms", () => {
+  test("terms become the word with the note in parentheses", async () => {
+    const html = await render(
+      "译文。\n\n> [!en]\n> Original.\n\n[甲]{alpha | 一}和[乙]{二}。\n"
+    );
+    const feed = feedTerms(html);
+    expect(feed).toContain("甲（alpha：一）和乙（二）。");
+    expect(feed).not.toContain("term-btn");
+    expect(feed).not.toContain("bi-bar");
+    expect(feed).toContain('<blockquote class="orig"');
+  });
+});

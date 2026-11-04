@@ -1,5 +1,6 @@
 import { satteri } from "@astrojs/markdown-satteri";
 import type { AstroUserConfig } from "astro";
+import { bilingualOriginals, termNotes } from "./bilingual.ts";
 import { mermaidDiagrams } from "./diagrams.ts";
 import {
   asideStickies,
@@ -36,6 +37,8 @@ export const markdownConfig: MarkdownConfig = {
       pictureParagraphs,
       responsivePictures,
       asideStickies,
+      bilingualOriginals,
+      termNotes,
     ],
     mdastPlugins: [highlightMarks],
   }),

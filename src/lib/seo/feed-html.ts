@@ -6,6 +6,11 @@
  * each, src/lib/markdown/diagrams.ts). Feed readers often drop inline SVG,
  * and the feed should stay small, so each diagram becomes a line pointing to
  * the note plus the diagram's text version (the Mermaid source).
+ *
+ * Term notes (src/lib/markdown/bilingual.ts) are a button and a hidden note
+ * on the page; feed readers drop the styles, so the word and its note would
+ * run together. Each becomes the word with its note in parentheses, and the
+ * 对照原文 toggle (useless without the page's script) is removed.
  */
 
 const DIAGRAM_FIGURE = /<figure class="diagram"[\s\S]*?<\/figure>/g;
@@ -18,3 +23,22 @@ export const feedDiagrams = (html: string, pageUrl: string) =>
     const note = `<p><em>这里有一张流程图，见<a href="${pageUrl}">原文</a>。</em></p>`;
     return source ? `${note}<pre>${source}</pre>` : note;
   });
+
+// Both shapes are written by bilingual.ts; the note never nests elements
+// other than one <b>.
+// The span may end with the punctuation that followed the term.
+const TERM_NOTE =
+  /<span class="term"><button[^>]*>([\s\S]*?)<\/button><span class="term-pop"[^>]*>([\s\S]*?)<\/span>([^<]*)<\/span>/g;
+const NOTE_ENGLISH = /^<b lang="en">([\s\S]*?)<\/b>\s*/;
+const TOGGLE_BAR = /<div class="bi-bar"[^>]*>[\s\S]*?<\/div>/g;
+
+/** Term notes become `word（English：note）`; the originals toggle goes. */
+export const feedTerms = (html: string) =>
+  html
+    .replace(TOGGLE_BAR, "")
+    .replace(TERM_NOTE, (_all, word, note, trailing) => {
+      const english = NOTE_ENGLISH.exec(note)?.[1] ?? "";
+      const rest = note.replace(NOTE_ENGLISH, "").trim();
+      const inside = [english, rest].filter((part) => part !== "").join("：");
+      return `${inside === "" ? word : `${word}（${inside}）`}${trailing}`;
+    });

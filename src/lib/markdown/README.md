@@ -26,6 +26,8 @@ Astro 7 renders Markdown with Sätteri by default. `unified()` from `@astrojs/ma
 | A leading `# Title` equal to the frontmatter title | Removed, because the drawer already prints the title as the page's `<h1>` | `dropTitleHeading` (hast) |
 | `==text==` | `<mark>`, redrawn with Rough Notation by `src/components/post/marks.ts` | `highlightMarks` (mdast) |
 | A blockquote starting with `[!aside] 吐槽` (label optional, default 旁注) | `<aside class="aside-sticky sticky-paper"><b>吐槽</b><p>…</p></aside>`: a sticky note floated into the right margin (inline on narrow screens), not open to inline comments | `asideStickies` (hast) |
+| A blockquote starting with `[!en]` (text may follow on the same line) | `<blockquote class="orig" lang="en" data-no-annotate>…</blockquote>`: the original of the block right before it, in pencil under a 原文 label. A note with any gets a `<div class="bi-bar" data-no-annotate hidden>` 对照原文 toggle first in the body (`src/components/post/bilingual.ts` shows it) | `bilingualOriginals` (hast, `bilingual.ts`) |
+| `[术语]{English \| 解释}` (`｜` also works; no separator = explanation only) | `<span class="term"><button class="term-btn" aria-expanded aria-controls aria-describedby>术语</button><span class="term-pop" id="term-N" role="tooltip"><b lang="en">English</b> 解释</span></span>`, plus a `<section class="glossary" data-no-annotate>` 术语对照 list before the footnotes. Skipped inside `a`, `code`, `pre`, `kbd` | `termNotes` (hast, `bilingual.ts`) |
 | Footnotes | Labelled 注释 | GFM options |
 
 - **Tape:** the tape on each slip is the figure's `::before`, not an `<img>`, so the article contains no decorative images.
@@ -91,6 +93,27 @@ The typography lives in `src/styles/prose.css`, scoped to `.post-body`; it impor
 
 Put it right before the paragraph it comments on. Keep it short: it is 176px wide.
 
+### 双语对照与术语注解
+
+```md
+## 一段示例
+
+> [!en] A sample section
+
+读翻译过来的技术文章，最怕的是[翻译腔]{translationese | 照搬原文语序的译文}。
+
+> [!en]
+> The hardest part of reading a translated technical article is translationese.
+```
+
+- Put each `> [!en]` quote right after the translated block it belongs to. The order is fixed: translation, then original. The drawer is about 500px wide, so there are no side-by-side columns.
+- Every block stays a direct child of the body, so inline comments still land on the translation. Originals, the toggle, the notes and the glossary are not open to them (`inline.ts` skips `.term-pop` and `[data-no-annotate]`).
+- Without JavaScript the notes still show on hover and keyboard focus (CSS). The script adds tap to pin, one at a time, Esc, click-away, and edge clamping inside the article. The toggle stays hidden.
+- The plain copies (`/notes/<slug>.md`, `llms-full.txt`) write terms as `术语（English：解释）` outside code (`plainTermNotes`). RSS does the same (`feedTerms` in `src/lib/seo/feed-html.ts`) and drops the toggle.
+- Closing punctuation right after a term is moved into `.term` (nowrap), because the button lays out as an inline block and the punctuation would otherwise start the next line.
+- See `src/posts/bilingual-notes-format.md` for a working example.
+
 ## Limits
 
 - **`==mark==`:** it only matches inside one text node, so `==**bold**==` is not highlighted.
+- **`[术语]{…}`:** same limit, and the note is plain text (no links or formatting); the term and note cannot contain brackets, braces or line breaks.

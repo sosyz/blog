@@ -6,10 +6,13 @@
  * licence. /notes/<slug>.md also starts with YAML front matter (title, url,
  * dates, `license`); /llms-full.txt leaves it out. Relative image paths
  * (../assets/posts/…) are replaced with absolute URLs of the built files.
+ * Term notes, `[术语]{English | 解释}` (src/lib/markdown/bilingual.ts),
+ * become `术语（English：解释）` outside code.
  *
  * Owner: SEO agent. Build-time only.
  */
 import type { ImageMetadata } from "astro";
+import { plainTermNotes } from "@/lib/markdown/bilingual";
 import { isoDate, lastUpdated, type Post } from "@/lib/posts";
 import {
   COPYRIGHT_HOLDER,
@@ -68,7 +71,7 @@ export const noteMarkdown = (
   post: Post,
   options: { frontMatter?: boolean } = {}
 ) => {
-  const body = resolveAssetUrls(post.body ?? "").trim();
+  const body = plainTermNotes(resolveAssetUrls(post.body ?? "")).trim();
   return [
     ...(options.frontMatter ? [frontMatter(post), ""] : []),
     `# ${post.data.title}`,

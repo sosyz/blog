@@ -98,9 +98,12 @@ const BLOCKS =
   "p, li, h1, h2, h3, h4, h5, h6, blockquote, td, th, dd, dt, figcaption";
 /** Never annotate inside these. */
 const EXCLUDED =
-  "pre, svg, .aside-sticky, .ann-pop, .ann-btn, [data-no-annotate]";
-/** Text nodes inside these are not part of the article text. */
-const SKIP_TEXT = "svg, script, style, .ann-n, .ann-btn, .ann-pop";
+  "pre, svg, .aside-sticky, .ann-pop, .ann-btn, .term-pop, [data-no-annotate]";
+/**
+ * Text nodes inside these are not part of the article text (`.term-pop` is
+ * a term's hover note, src/lib/markdown/bilingual.ts).
+ */
+const SKIP_TEXT = "svg, script, style, .ann-n, .ann-btn, .ann-pop, .term-pop";
 const EXACT_MIN = 2;
 const EXACT_MAX = 200;
 const INLINE_BODY_MAX = 300;
