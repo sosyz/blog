@@ -555,3 +555,44 @@ export const highlightMarks: MdastPlugin = {
     ctx.replaceNode(node, parts);
   },
 };
+
+/* ---------- **bold** next to Chinese punctuation ---------- */
+
+// `**…**` left as text: no space just inside the markers, not part of `***`.
+const LOOSE_STRONG = /(?<!\*)\*\*(?![\s*])(.+?)(?<![\s*])\*\*(?!\*)/g;
+
+/**
+ * CommonMark only opens `**` before punctuation when the character before it
+ * is a space or punctuation (and the same for closing), which Chinese
+ * almost never has: `**我先有假设了吗？**在让…` stays literal. The parser
+ * leaves such pairs in one text node, so turn them into <strong> here.
+ * Like ==marks==, only plain text inside one text node is matched.
+ */
+export const cjkStrong: MdastPlugin = {
+  name: "journal-cjk-strong",
+  text(node, ctx) {
+    if (!node.value.includes("**")) {
+      return;
+    }
+    const parts: PhrasingContent[] = [];
+    let last = 0;
+    for (const match of node.value.matchAll(LOOSE_STRONG)) {
+      const start = match.index ?? 0;
+      if (start > last) {
+        parts.push({ type: "text", value: node.value.slice(last, start) });
+      }
+      parts.push({
+        children: [{ type: "text", value: match[1] ?? "" }],
+        type: "strong",
+      });
+      last = start + match[0].length;
+    }
+    if (parts.length === 0) {
+      return;
+    }
+    if (last < node.value.length) {
+      parts.push({ type: "text", value: node.value.slice(last) });
+    }
+    ctx.replaceNode(node, parts);
+  },
+};

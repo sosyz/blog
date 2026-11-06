@@ -4,6 +4,7 @@ import { bilingualOriginals, termNotes } from "./bilingual.ts";
 import { mermaidDiagrams } from "./diagrams.ts";
 import {
   asideStickies,
+  cjkStrong,
   codeSlips,
   dropTitleHeading,
   highlightMarks,
@@ -40,7 +41,8 @@ export const markdownConfig: MarkdownConfig = {
       bilingualOriginals,
       termNotes,
     ],
-    mdastPlugins: [highlightMarks],
+    // cjkStrong first, so ==marks== inside repaired bold are still found.
+    mdastPlugins: [cjkStrong, highlightMarks],
   }),
   shikiConfig,
   // Mermaid is drawn by mermaidDiagrams, so Shiki must leave it as source.

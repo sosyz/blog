@@ -45,6 +45,13 @@ const isEmptyParagraph = (node: ElementContent) =>
   node.tagName === "p" &&
   node.children.every(isBlankText);
 
+const textOf = (node: ElementContent): string => {
+  if (node.type === "text") {
+    return node.value;
+  }
+  return node.type === "element" ? node.children.map(textOf).join("") : "";
+};
+
 /* ---------- originals: > [!en] ---------- */
 
 // `> [!en]` on the first line of a blockquote. Text after the marker on the
@@ -124,14 +131,23 @@ export const bilingualOriginals = (): HastPlugin => {
 /* ---------- term notes: [术语]{English | 解释} ---------- */
 
 // `[认知投降]{cognitive surrender | 解释}`. One line, no brackets or braces
-// inside. Only plain text in one text node is matched (not across **bold**).
+// inside. A bold term is written `[**认知投降**]{…}` (termsIn).
 const TERM = /\[([^[\]\n]+)\]\{([^{}\n]+)\}/g;
 const TERM_HINT = "]{";
 const SEPARATOR = /[|｜]/;
 /** Punctuation that must not start a line (kept with the term before it). */
 const CLOSING_PUNCTUATION = /^[。，、；：！？）」』”’》〉】…—,.;:!?)]+/;
 /** Text inside these is never turned into a term note. */
-const NO_TERMS = new Set(["a", "button", "code", "kbd", "pre", "script"]);
+const NO_TERMS = new Set([
+  "a",
+  "button",
+  "code",
+  "kbd",
+  "pre",
+  "script",
+  "style",
+  "svg",
+]);
 
 export const GLOSSARY_TITLE = "术语对照";
 export const GLOSSARY_ID = "glossary";
@@ -177,7 +193,12 @@ const termNote = ({ en, note }: Term): ElementContent[] => [
  * the term moves into the span (prose.css keeps .term on one line); it would
  * start the next line otherwise.
  */
-const termElement = (found: Term, id: string, trailing = ""): Element =>
+const termElement = (
+  found: Term,
+  id: string,
+  word: ElementContent[],
+  trailing = ""
+): Element =>
   element("span", { className: ["term"] }, [
     element(
       "button",
@@ -188,7 +209,7 @@ const termElement = (found: Term, id: string, trailing = ""): Element =>
         className: ["term-btn"],
         type: "button",
       },
-      [text(found.term)]
+      word
     ),
     element(
       "span",
@@ -218,12 +239,19 @@ const isFootnotes = (node: RootContent) =>
   (node.properties?.dataFootnotes !== undefined ||
     classList(node).includes("footnotes"));
 
-/** Split a text node into plain text and term notes; null when none match. */
-const splitTerms = (
-  value: string,
-  nextId: () => string,
-  seen: (found: Term) => void
-): ElementContent[] | null => {
+// The tail of `[**术语**]{…}` after the bold: `]{…}` at the start of a text.
+const BOLD_TERM_TAIL = /^\]\{([^{}\n]+)\}/;
+/** A term may be wrapped in these inside the brackets: `[**术语**]{…}`. */
+const TERM_WRAPPERS = new Set(["b", "em", "i", "strong"]);
+
+interface TermState {
+  readonly nextId: () => string;
+  /** Called once per term, in document order. */
+  readonly seen: (found: Term) => void;
+}
+
+/** Plain text and term notes from one text value (no bold terms). */
+const splitTerms = (value: string, state: TermState): ElementContent[] => {
   const parts: ElementContent[] = [];
   let last = 0;
   for (const match of value.matchAll(TERM)) {
@@ -232,14 +260,13 @@ const splitTerms = (
       parts.push(text(value.slice(last, start)));
     }
     const found = parseTerm(match[1] ?? "", match[2] ?? "");
-    seen(found);
+    state.seen(found);
     const end = start + match[0].length;
     const trailing = CLOSING_PUNCTUATION.exec(value.slice(end))?.[0] ?? "";
-    parts.push(termElement(found, nextId(), trailing));
+    parts.push(
+      termElement(found, state.nextId(), [text(found.term)], trailing)
+    );
     last = end + trailing.length;
-  }
-  if (parts.length === 0) {
-    return null;
   }
   if (last < value.length) {
     parts.push(text(value.slice(last)));
@@ -247,77 +274,190 @@ const splitTerms = (
   return parts;
 };
 
+/** Drop one trailing `[` from the last text in `out`, if it ends with one. */
+const takeOpenBracket = (out: ElementContent[]) => {
+  const last = out.at(-1);
+  if (!(last?.type === "text" && last.value.endsWith("["))) {
+    return false;
+  }
+  const rest = last.value.slice(0, -1);
+  if (rest === "") {
+    out.pop();
+  } else {
+    out[out.length - 1] = text(rest);
+  }
+  return true;
+};
+
 /**
- * `[术语]{English | 解释}` → a term note (see termElement), and a glossary
- * of every term in order of first use at the end of the note, before the
- * footnotes:
+ * Terms in a list of children, recursing into elements (but never into code,
+ * links or buttons). `[**术语**]{…}` arrives as three nodes: text ending in
+ * `[`, the <strong>, and text starting with `]{…}`; that is a term whose
+ * word is the bold. Pure: returns new nodes, and `changed` when any term was
+ * made.
+ */
+export const termsIn = (
+  children: readonly ElementContent[],
+  state: TermState
+): { changed: boolean; nodes: ElementContent[] } => {
+  const out: ElementContent[] = [];
+  let changed = false;
+  const queue = [...children];
+  for (let index = 0; index < queue.length; index += 1) {
+    const child = queue[index] as ElementContent;
+    const rest = boldTerm(child, queue[index + 1], out, state);
+    if (rest === null) {
+      changed = readChild(child, out, state) || changed;
+    } else {
+      // What follows may hold more terms; read it as the next child.
+      queue[index + 1] = text(rest);
+      changed = true;
+    }
+  }
+  return { changed, nodes: changed ? out : [...children] };
+};
+
+/**
+ * `child` is the bold of `[**术语**]{…}` when the output so far ends in `[`
+ * and `next` starts with `]{…}`: push the term and return the rest of
+ * `next`. Otherwise null, and nothing is pushed.
+ */
+const boldTerm = (
+  child: ElementContent,
+  next: ElementContent | undefined,
+  out: ElementContent[],
+  state: TermState
+): string | null => {
+  const isWrapper =
+    child.type === "element" && TERM_WRAPPERS.has(child.tagName);
+  const tail =
+    isWrapper && next?.type === "text" ? BOLD_TERM_TAIL.exec(next.value) : null;
+  if (!(tail && next?.type === "text" && takeOpenBracket(out))) {
+    return null;
+  }
+  const found = parseTerm(textOf(child), tail[1] ?? "");
+  state.seen(found);
+  const rest = next.value.slice(tail[0].length);
+  const trailing = CLOSING_PUNCTUATION.exec(rest)?.[0] ?? "";
+  out.push(termElement(found, state.nextId(), [child], trailing));
+  return rest.slice(trailing.length);
+};
+
+/** Push `child` with its terms made; true when any term was made. */
+const readChild = (
+  child: ElementContent,
+  out: ElementContent[],
+  state: TermState
+): boolean => {
+  if (child.type === "text") {
+    if (!child.value.includes(TERM_HINT)) {
+      if (child.value !== "") {
+        out.push(child);
+      }
+      return false;
+    }
+    const parts = splitTerms(child.value, state);
+    out.push(...parts);
+    return parts.some((part) => part.type === "element");
+  }
+  if (child.type !== "element" || NO_TERMS.has(child.tagName)) {
+    out.push(child);
+    return false;
+  }
+  const inner = termsIn(child.children, state);
+  out.push(inner.changed ? { ...child, children: inner.nodes } : child);
+  return inner.changed;
+};
+
+/** Term ids and the glossary for one document. */
+const collector = () => {
+  let count = 0;
+  const glossary = new Map<string, Term>();
+  const state: TermState = {
+    nextId: () => {
+      count += 1;
+      return `term-${count}`;
+    },
+    seen: (found) => {
+      const known = glossary.get(found.term);
+      // Keep the first entry, but fill in parts a later mention adds.
+      glossary.set(found.term, {
+        en: known?.en || found.en,
+        note: known?.note || found.note,
+        term: found.term,
+      });
+    },
+  };
+  return { glossary, state };
+};
+
+const glossarySection = (terms: Iterable<Term>): Element =>
+  element(
+    "section",
+    {
+      ariaLabelledBy: [GLOSSARY_ID],
+      className: ["glossary"],
+      dataNoAnnotate: "",
+    },
+    [
+      element("h2", { id: GLOSSARY_ID }, [text(GLOSSARY_TITLE)]),
+      element("dl", {}, [...terms].map(glossaryRow)),
+    ]
+  );
+
+/** Top-level blocks that hold terms, mapped to their rewritten versions. */
+const rewriteBlocks = (root: Readonly<Root>, state: TermState) => {
+  const replaced = new Map<RootContent, ElementContent>();
+  for (const block of root.children) {
+    if (block.type !== "element" || NO_TERMS.has(block.tagName)) {
+      continue;
+    }
+    const { changed, nodes } = termsIn([block], state);
+    const [only] = nodes;
+    if (changed && only) {
+      replaced.set(block, only);
+    }
+  }
+  return replaced;
+};
+
+/**
+ * `[术语]{English | 解释}` (or `[**术语**]{…}` for a bold term) → a term
+ * note (see termElement), and a glossary of every term in order of first
+ * use at the end of the note, before the footnotes:
  * <section class="glossary" aria-labelledby="glossary" data-no-annotate>
  *   <h2 id="glossary">术语对照</h2><dl><div><dt>…</dt><dd>…</dd></div></dl>
  * </section>
  * The h2 is inside the section, so prose.css gives it no section number.
+ * It works on whole top-level blocks in `after` (one replacement per
+ * block), because a bold term spans three sibling nodes.
  */
-export const termNotes = (): HastPlugin => {
-  let count = 0;
-  const glossary = new Map<string, Term>();
-  const nextId = () => {
-    count += 1;
-    return `term-${count}`;
-  };
-  const seen = (found: Term) => {
-    const known = glossary.get(found.term);
-    // Keep the first entry, but fill in parts a later mention adds.
-    glossary.set(found.term, {
-      en: known?.en || found.en,
-      note: known?.note || found.note,
-      term: found.term,
-    });
-  };
-  return {
-    after(root: Readonly<Root>, ctx) {
-      if (glossary.size === 0) {
-        return;
+export const termNotes = (): HastPlugin => ({
+  after(root: Readonly<Root>, ctx) {
+    const { glossary, state } = collector();
+    const replaced = rewriteBlocks(root, state);
+    const footnotes = root.children.find(isFootnotes);
+    for (const [block, node] of replaced) {
+      if (block !== footnotes) {
+        ctx.replaceNode(block, node);
       }
-      const section = element(
-        "section",
-        {
-          ariaLabelledBy: [GLOSSARY_ID],
-          className: ["glossary"],
-          dataNoAnnotate: "",
-        },
-        [
-          element("h2", { id: GLOSSARY_ID }, [text(GLOSSARY_TITLE)]),
-          element("dl", {}, [...glossary.values()].map(glossaryRow)),
-        ]
+    }
+    const section =
+      glossary.size > 0 ? glossarySection(glossary.values()) : null;
+    const newFootnotes = footnotes ? replaced.get(footnotes) : undefined;
+    if (footnotes && newFootnotes) {
+      ctx.replaceNode(
+        footnotes,
+        section ? [section, newFootnotes] : newFootnotes
       );
-      const footnotes = root.children.find(isFootnotes);
-      if (footnotes) {
-        ctx.insertBefore(footnotes, section);
-      } else {
-        ctx.appendChild(root, section);
-      }
-    },
-    name: "journal-term-notes",
-    text(node, ctx) {
-      if (!node.value.includes(TERM_HINT)) {
-        return;
-      }
-      // Shiki wraps code text in spans, so look at every ancestor.
-      for (
-        let parent = ctx.parent(node);
-        parent?.type === "element";
-        parent = ctx.parent(parent)
-      ) {
-        if (NO_TERMS.has(parent.tagName)) {
-          return;
-        }
-      }
-      const parts = splitTerms(node.value, nextId, seen);
-      if (parts) {
-        ctx.replaceNode(node, parts);
-      }
-    },
-  };
-};
+    } else if (section && footnotes) {
+      ctx.insertBefore(footnotes, section);
+    } else if (section) {
+      ctx.appendChild(root, section);
+    }
+  },
+  name: "journal-term-notes",
+});
 
 /* ---------- plain Markdown: /notes/<slug>.md and llms-full.txt ---------- */
 

@@ -6,7 +6,11 @@ import {
   plainTermNotes,
   termNotes,
 } from "../src/lib/markdown/bilingual";
-import { shikiConfig } from "../src/lib/markdown/plugins";
+import {
+  cjkStrong,
+  highlightMarks,
+  shikiConfig,
+} from "../src/lib/markdown/plugins";
 import { feedTerms } from "../src/lib/seo/feed-html";
 
 const FILE = new URL("file:///blog/src/posts/demo-note.md");
@@ -15,6 +19,7 @@ const FENCE = "```";
 const renderer = createSatteriMarkdownProcessor({
   features: { gfm: { footnotes: { backLabel: "回到", label: "注释" } } },
   hastPlugins: [bilingualOriginals, termNotes],
+  mdastPlugins: [cjkStrong, highlightMarks],
   shikiConfig,
   syntaxHighlight: { excludeLangs: ["math", "mermaid"], type: "shiki" },
 });
@@ -96,6 +101,61 @@ describe("termNotes", () => {
   });
 });
 
+describe("bold terms", () => {
+  test("[**术语**]{…} is a term whose word is bold", async () => {
+    const html = await render(
+      "最上端是[**认知卸载**]{cognitive offloading | 一}：甲。中间是[**顺从**]{deferral | 二}：乙。\n"
+    );
+    expect(html).toContain(
+      '<p>最上端是<span class="term"><button aria-controls="term-1" aria-describedby="term-1" aria-expanded="false" class="term-btn" type="button"><strong>认知卸载</strong></button>'
+    );
+    expect(html).toContain("</span>：</span>甲。中间是<span");
+    expect(html).toContain("<strong>顺从</strong></button>");
+    expect(html).not.toContain("[");
+    expect(html).not.toContain("**");
+    expect(html).toContain("<dt>认知卸载</dt>");
+  });
+
+  test("bold terms and plain terms share the order and the ids", async () => {
+    const html = await render("[甲]{一}和[**乙**]{二}，再[丙]{三}。\n");
+    expect(html.indexOf('id="term-1"')).toBeLessThan(
+      html.indexOf("<strong>乙")
+    );
+    expect(html).toContain('id="term-3"');
+    expect(html).toContain(
+      '<dl><div><dt>甲</dt><dd class="gl-note">一</dd></div><div><dt>乙</dt>'
+    );
+  });
+
+  test("a bold word not followed by ]{…} stays bold text", async () => {
+    const html = await render("见 [**这里**] 和 **那里**。\n");
+    expect(html).toContain("[<strong>这里</strong>]");
+    expect(html).not.toContain("term-btn");
+  });
+});
+
+describe("cjkStrong", () => {
+  test("bold that ends in punctuation before a Chinese character", async () => {
+    const html = await render("**我先有假设了吗？**在让智能体动手之前。\n");
+    expect(html).toContain("<p><strong>我先有假设了吗？</strong>在让");
+  });
+
+  test("ordinary bold, code and lone asterisks are unchanged", async () => {
+    const html = await render(
+      "这是**正常**的。`a ** b ** c` 和 2 * 3 * 4，还有 ** 空格 **。\n"
+    );
+    expect(html).toContain("<strong>正常</strong>");
+    expect(html).toContain("<code>a ** b ** c</code>");
+    expect(html).toContain("2 * 3 * 4");
+    expect(html).toContain("** 空格 **");
+  });
+
+  test("==marks== inside repaired bold still highlight", async () => {
+    const html = await render("**要==注意==。**然后\n");
+    expect(html).toContain("<strong>要<mark>注意</mark>。</strong>然后");
+  });
+});
+
 describe("parseTerm", () => {
   test("English and note, either separator", () => {
     expect(parseTerm("词", "en | 解释")).toEqual({
@@ -126,6 +186,9 @@ describe("plainTermNotes", () => {
       plainTermNotes("这是[认知投降]{cognitive surrender | 交出去}。")
     ).toBe("这是认知投降（cognitive surrender：交出去）。");
     expect(plainTermNotes("[乙]{只有解释}")).toBe("乙（只有解释）");
+    expect(plainTermNotes("是[**甲**]{alpha | 一}：")).toBe(
+      "是**甲**（alpha：一）："
+    );
   });
 
   test("code is left as written", () => {
@@ -145,5 +208,8 @@ describe("feedTerms", () => {
     expect(feed).not.toContain("term-btn");
     expect(feed).not.toContain("bi-bar");
     expect(feed).toContain('<blockquote class="orig"');
+    expect(feedTerms(await render("是[**甲**]{alpha | 一}：乙\n"))).toContain(
+      "是<strong>甲</strong>（alpha：一）：乙"
+    );
   });
 });

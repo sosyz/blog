@@ -26,8 +26,9 @@ Astro 7 renders Markdown with Sätteri by default. `unified()` from `@astrojs/ma
 | A leading `# Title` equal to the frontmatter title | Removed, because the drawer already prints the title as the page's `<h1>` | `dropTitleHeading` (hast) |
 | `==text==` | `<mark>`, redrawn with Rough Notation by `src/components/post/marks.ts` | `highlightMarks` (mdast) |
 | A blockquote starting with `[!aside] 吐槽` (label optional, default 旁注) | `<aside class="aside-sticky sticky-paper"><b>吐槽</b><p>…</p></aside>`: a sticky note floated into the right margin (inline on narrow screens), not open to inline comments | `asideStickies` (hast) |
+| `**粗体？**后面紧跟汉字` (bold that CommonMark leaves literal next to Chinese punctuation) | `<strong>`, repaired from the text node | `cjkStrong` (mdast) |
 | A blockquote starting with `[!en]` (text may follow on the same line) | `<blockquote class="orig" lang="en" data-no-annotate>…</blockquote>`: the original of the block right before it, in pencil under a 原文 label. A note with any gets a `<div class="bi-bar" data-no-annotate hidden>` 对照原文 toggle first in the body (`src/components/post/bilingual.ts` shows it) | `bilingualOriginals` (hast, `bilingual.ts`) |
-| `[术语]{English \| 解释}` (`｜` also works; no separator = explanation only) | `<span class="term"><button class="term-btn" aria-expanded aria-controls aria-describedby>术语</button><span class="term-pop" id="term-N" role="tooltip"><b lang="en">English</b> 解释</span></span>`, plus a `<section class="glossary" data-no-annotate>` 术语对照 list before the footnotes. Skipped inside `a`, `code`, `pre`, `kbd` | `termNotes` (hast, `bilingual.ts`) |
+| `[术语]{English \| 解释}` (`｜` also works; no separator = explanation only; `[**术语**]{…}` for a bold term) | `<span class="term"><button class="term-btn" aria-expanded aria-controls aria-describedby>术语</button><span class="term-pop" id="term-N" role="tooltip"><b lang="en">English</b> 解释</span></span>`, plus a `<section class="glossary" data-no-annotate>` 术语对照 list before the footnotes. Skipped inside `a`, `code`, `pre`, `kbd` | `termNotes` (hast, `bilingual.ts`) |
 | Footnotes | Labelled 注释 | GFM options |
 
 - **Tape:** the tape on each slip is the figure's `::before`, not an `<img>`, so the article contains no decorative images.
@@ -116,4 +117,5 @@ Put it right before the paragraph it comments on. Keep it short: it is 176px wid
 ## Limits
 
 - **`==mark==`:** it only matches inside one text node, so `==**bold**==` is not highlighted.
-- **`[术语]{…}`:** same limit, and the note is plain text (no links or formatting); the term and note cannot contain brackets, braces or line breaks.
+- **`[术语]{…}`:** the note is plain text (no links or formatting); the term and note cannot contain brackets, braces or line breaks. A bold term goes inside the brackets, `[**术语**]{…}`: `**[术语]{…}**` after a Chinese character breaks, because CommonMark will not open `**` between a letter and `[`. termNotes works on whole top-level blocks in its `after` hook for this, since a bold term arrives as three sibling nodes.
+- **`cjkStrong`:** only repairs a pair that is still literal inside one text node; it cannot tell `\*\*` escapes from plain `**`, so escaped double asterisks in prose become bold too.
