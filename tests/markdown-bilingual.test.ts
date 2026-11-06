@@ -45,11 +45,11 @@ describe("bilingualOriginals", () => {
     expect(html).toContain('lang="en"><p>A heading</p></blockquote>');
   });
 
-  test("a note with originals starts with the hidden 对照原文 toggle", async () => {
+  test("a note with originals starts with the hidden reader bar", async () => {
     const html = await render("译文。\n\n> [!en]\n> Original.\n");
     expect(
       html.startsWith(
-        '<div class="bi-bar" data-no-annotate="" hidden><button aria-pressed="true" class="bi-toggle" type="button">对照原文</button></div>'
+        '<div class="bi-bar" data-no-annotate="" hidden><span aria-label="原文" class="bi-seg" role="group"><span aria-hidden="true" class="bi-seg-label">原文</span><button aria-pressed="true" class="bi-opt" data-pairs="show" type="button">显示</button><button aria-pressed="false" class="bi-opt" data-pairs="blur" type="button">模糊</button><button aria-pressed="false" class="bi-opt" data-pairs="hide" type="button">隐藏</button></span><button aria-pressed="false" class="bi-toggle" data-reader="gloss" type="button">词义</button></div>'
       )
     ).toBe(true);
   });
@@ -67,7 +67,7 @@ describe("termNotes", () => {
       "这是[认知投降]{cognitive surrender | 把判断交出去}。\n"
     );
     expect(html).toContain(
-      '<span class="term"><button aria-controls="term-1" aria-describedby="term-1" aria-expanded="false" class="term-btn" type="button">认知投降</button><span class="term-pop" id="term-1" role="tooltip"><b lang="en">cognitive surrender</b> 把判断交出去</span>。</span>'
+      '<span class="term"><button aria-controls="term-1" aria-describedby="term-1" aria-expanded="false" class="term-btn" data-gloss="cognitive surrender" type="button">认知投降</button><span class="term-pop" id="term-1" role="tooltip"><b lang="en">cognitive surrender</b> 把判断交出去</span>。</span>'
     );
   });
 
@@ -96,6 +96,12 @@ describe("termNotes", () => {
     expect(html).toContain('id="term-3"');
   });
 
+  test("only terms with the other language carry a gloss", async () => {
+    const html = await render("[甲]{alpha | 一}和[乙]{只有解释}。\n");
+    expect(html).toContain('data-gloss="alpha"');
+    expect(html.match(/data-gloss=/g)).toHaveLength(1);
+  });
+
   test("no glossary without terms", async () => {
     expect(await render("普通段落。\n")).not.toContain("glossary");
   });
@@ -107,7 +113,7 @@ describe("bold terms", () => {
       "最上端是[**认知卸载**]{cognitive offloading | 一}：甲。中间是[**顺从**]{deferral | 二}：乙。\n"
     );
     expect(html).toContain(
-      '<p>最上端是<span class="term"><button aria-controls="term-1" aria-describedby="term-1" aria-expanded="false" class="term-btn" type="button"><strong>认知卸载</strong></button>'
+      '<p>最上端是<span class="term"><button aria-controls="term-1" aria-describedby="term-1" aria-expanded="false" class="term-btn" data-gloss="cognitive offloading" type="button"><strong>认知卸载</strong></button>'
     );
     expect(html).toContain("</span>：</span>甲。中间是<span");
     expect(html).toContain("<strong>顺从</strong></button>");
@@ -224,7 +230,7 @@ describe("English notes: > [!zh]", () => {
       '<blockquote class="trans" data-no-annotate="" lang="zh-CN"><p>卸载<strong>没问题。</strong>然后</p></blockquote>'
     );
     expect(html).toContain('<p lang="en">Offloading is <span class="term">');
-    expect(html).toContain('type="button">对照译文</button>');
+    expect(html).toContain('<span aria-label="译文" class="bi-seg"');
   });
 
   test("an English term's note and glossary row are marked Chinese", async () => {
@@ -246,7 +252,7 @@ describe("English notes: > [!zh]", () => {
     expect(html).toContain("<p>中文段落。</p>");
     expect(html).toContain('<h2 lang="en" id="heading">');
     const chinese = await render("译文。\n\n> [!en]\n> Original.\n");
-    expect(chinese).toContain('type="button">对照原文</button>');
+    expect(chinese).toContain('<span aria-label="原文" class="bi-seg"');
     expect(chinese).not.toContain('<p lang="en">');
   });
 });

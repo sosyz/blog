@@ -59,8 +59,15 @@ const textOf = (node: ElementContent): string => {
 // marker on the same line is part of the block (handy for a heading's pair).
 const PAIR_MARKER = /^[ \t]*\[!(en|zh)\][ \t]*\n?/i;
 export const ORIGINAL_LABEL = "原文";
-export const TOGGLE_LABEL = "对照原文";
-export const TRANSLATION_TOGGLE_LABEL = "对照译文";
+export const TRANSLATION_LABEL = "译文";
+/** How the paired blocks show: 显示, 模糊 (blurred until opened), 隐藏. */
+const PAIR_MODES = [
+  ["show", "显示"],
+  ["blur", "模糊"],
+  ["hide", "隐藏"],
+] as const;
+/** Reader options the toggle bar switches on and off (off by default). */
+const READER_OPTIONS = [["gloss", "词义"]] as const;
 /** The page's own language (src/layouts/Base.astro). */
 const PAGE_LANG = "zh-CN";
 
@@ -115,17 +122,63 @@ const englishBlocks = (root: Readonly<Root>) => {
 };
 
 /**
+ * The reader bar, first in the body and hidden until
+ * src/components/post/bilingual.ts wires it up (and hides the options a note
+ * has no use for):
+ * <div class="bi-bar" data-no-annotate hidden>
+ *   <span class="bi-seg" role="group" aria-label="译文">
+ *     <span class="bi-seg-label" aria-hidden="true">译文</span>
+ *     <button type="button" class="bi-opt" data-pairs="show" aria-pressed="true">显示</button>
+ *     …模糊, 隐藏
+ *   </span>
+ *   <button type="button" class="bi-toggle" data-reader="gloss" aria-pressed="false">词义</button>
+ * </div>
+ */
+const readerBar = (label: string): Element =>
+  element("div", { className: ["bi-bar"], dataNoAnnotate: "", hidden: true }, [
+    element(
+      "span",
+      { ariaLabel: label, className: ["bi-seg"], role: "group" },
+      [
+        element("span", { ariaHidden: "true", className: ["bi-seg-label"] }, [
+          text(label),
+        ]),
+        ...PAIR_MODES.map(([mode, name]) =>
+          element(
+            "button",
+            {
+              ariaPressed: String(mode === "show"),
+              className: ["bi-opt"],
+              dataPairs: mode,
+              type: "button",
+            },
+            [text(name)]
+          )
+        ),
+      ]
+    ),
+    ...READER_OPTIONS.map(([option, name]) =>
+      element(
+        "button",
+        {
+          ariaPressed: "false",
+          className: ["bi-toggle"],
+          dataReader: option,
+          type: "button",
+        },
+        [text(name)]
+      )
+    ),
+  ]);
+
+/**
  * A blockquote that starts with `[!en]` is the original of the block right
  * before it, and one that starts with `[!zh]` is its translation (a note
  * written in English, translated underneath):
  * <blockquote class="orig" lang="en" data-no-annotate>…</blockquote>
  * <blockquote class="trans" lang="zh-CN" data-no-annotate>…</blockquote>
- * When a note has any, a toggle goes first in the body (hidden until
- * src/components/post/bilingual.ts wires it up), 对照译文 when the note has
- * more translations than originals:
- * <div class="bi-bar" data-no-annotate hidden>
- *   <button type="button" class="bi-toggle" aria-pressed="true">对照原文</button>
- * </div>
+ * When a note has any, the reader bar (readerBar) goes first in the body,
+ * labelled 译文 when the note has more translations than originals.
  * In a note with translations, the English blocks get `lang="en"`.
  */
 export const bilingualOriginals = (): HastPlugin => {
@@ -140,19 +193,8 @@ export const bilingualOriginals = (): HastPlugin => {
           ctx.replaceNode(block, marked);
         }
       }
-      const label =
-        count.zh > count.en ? TRANSLATION_TOGGLE_LABEL : TOGGLE_LABEL;
-      const bar = element(
-        "div",
-        { className: ["bi-bar"], dataNoAnnotate: "", hidden: true },
-        [
-          element(
-            "button",
-            { ariaPressed: "true", className: ["bi-toggle"], type: "button" },
-            [text(label)]
-          ),
-        ]
-      );
+      const label = count.zh > count.en ? TRANSLATION_LABEL : ORIGINAL_LABEL;
+      const bar = readerBar(label);
       ctx.prependChild(root, bar);
     },
     element: {
@@ -277,6 +319,8 @@ const termElement = (
         ariaDescribedBy: [id],
         ariaExpanded: "false",
         className: ["term-btn"],
+        // The 词义 option shows this above the word (prose.css).
+        ...(found.en === "" ? {} : { dataGloss: found.en }),
         type: "button",
       },
       word

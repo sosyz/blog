@@ -768,17 +768,21 @@
   margin-top: 6px;
 }
 
-/* ---------- bilingual notes: > [!en], > [!zh] and [术语]{English | 解释} ---------- */
+/* ---------- bilingual notes: > [!en], > [!zh], [术语]{English | 解释} and the reader bar ---------- */
 
-/* 对照原文 / 对照译文 toggle, first in the body; the script removes `hidden`. */
+/* Reader bar, first in the body; the script removes `hidden`. */
 .post-body .bi-bar {
   display: flex;
+  flex-wrap: wrap;
+  gap: 6px 8px;
+  align-items: center;
   justify-content: flex-end;
   margin: 0 0 10px;
 }
 
-/* Without the script the toggle does nothing, so it stays away. */
-.post-body .bi-bar[hidden] {
+/* Without the script the bar does nothing, so it stays away. */
+.post-body .bi-bar[hidden],
+.post-body .bi-bar [hidden] {
   display: none;
 }
 
@@ -786,6 +790,47 @@
 .post-body > .bi-bar + h1,
 .post-body > .bi-bar + h2 {
   margin-top: 8px;
+}
+
+/* 译文 显示 · 模糊 · 隐藏: one slip, the chosen word underlined in red. */
+.post-body .bi-seg {
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+  padding: 0 4px 0 10px;
+  font-family: var(--hand);
+  font-size: 14px;
+  color: var(--pencil);
+  background: var(--slip);
+  border: 1px solid var(--edge);
+  border-radius: 3px;
+}
+
+.post-body .bi-seg-label {
+  margin-right: 2px;
+  color: var(--faint);
+}
+
+.post-body .bi-opt {
+  min-height: 30px;
+  padding: 0 7px;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  background: none;
+  border: 0;
+  transition: color var(--dur-fast) var(--out);
+}
+
+.post-body .bi-opt:hover {
+  color: var(--ink);
+}
+
+.post-body .bi-opt[aria-pressed="true"] {
+  color: var(--ink);
+  text-decoration: underline var(--stamp);
+  text-decoration-thickness: 2px;
+  text-underline-offset: 5px;
 }
 
 .post-body .bi-toggle {
@@ -806,7 +851,7 @@
     border-color var(--dur-fast) var(--out);
 }
 
-/* A hand-drawn tick box: ticked while the paired blocks show. */
+/* A hand-drawn tick box: ticked while the option is on. */
 .post-body .bi-toggle::before {
   display: inline-grid;
   place-content: center;
@@ -871,8 +916,65 @@
   font-size: 14px;
 }
 
-.post-body[data-originals-off] :is(.orig, .trans) {
+.post-body[data-pairs="hide"] :is(.orig, .trans) {
   display: none;
+}
+
+/* 模糊: read the main text first; hover, focus or a tap opens one block. */
+.post-body[data-pairs="blur"] :is(.orig, .trans) {
+  cursor: pointer;
+}
+
+.post-body[data-pairs="blur"] :is(.orig, .trans) > * {
+  user-select: none;
+  filter: blur(4px);
+  transition: filter var(--dur-fast) var(--out);
+}
+
+.post-body[data-pairs="blur"] .orig::before {
+  content: "原文 · 点开";
+}
+
+.post-body[data-pairs="blur"] .trans::before {
+  content: "译文 · 点开";
+}
+
+.post-body[data-pairs="blur"] :is(.orig, .trans):focus-visible > *,
+.post-body[data-pairs="blur"] :is(.orig, .trans).is-revealed > * {
+  user-select: text;
+  filter: none;
+}
+
+@media (hover: hover) {
+  .post-body[data-pairs="blur"] :is(.orig, .trans):hover > * {
+    filter: none;
+  }
+}
+
+/* 词义: the other language in small pencil above each term, like a reader's
+ * gloss; lines with one get room for it. */
+.post-body[data-gloss] :is(p, li):has(.term-btn[data-gloss]) {
+  line-height: 2.5;
+}
+
+.post-body[data-gloss] .term-btn[data-gloss] {
+  position: relative;
+}
+
+.post-body[data-gloss] .term-btn[data-gloss]::after {
+  position: absolute;
+  bottom: calc(100% - 7px);
+  left: 50%;
+  font-family: var(--body);
+  font-size: 11px;
+  font-style: normal;
+  font-weight: 400;
+  line-height: 1;
+  color: var(--pencil);
+  white-space: nowrap;
+  pointer-events: none;
+  content: attr(data-gloss) / "";
+  translate: -50% 0;
 }
 
 /* Term notes. The word is a button with a dotted pencil underline; its note
@@ -1018,6 +1120,32 @@
 }
 
 @media (max-width: 520px) {
+  /* Keep the reader bar on one line at phone width. */
+  .post-body .bi-bar {
+    gap: 4px;
+  }
+
+  .post-body .bi-seg {
+    padding-left: 8px;
+    font-size: 13px;
+  }
+
+  .post-body .bi-opt {
+    padding: 0 5px;
+  }
+
+  .post-body .bi-toggle {
+    gap: 4px;
+    padding: 2px 7px;
+    font-size: 13px;
+  }
+
+  .post-body .bi-toggle::before {
+    width: 12px;
+    height: 12px;
+    font-size: 11px;
+  }
+
   .post-body .slip {
     --slip-pad: 12px;
     padding: 14px 0 12px;

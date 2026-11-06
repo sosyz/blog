@@ -33,7 +33,7 @@ const TERM_NOTE =
 const NOTE_WORD = /^<b lang="[^"]*">([\s\S]*?)<\/b>\s*/;
 const TOGGLE_BAR = /<div class="bi-bar"[^>]*>[\s\S]*?<\/div>/g;
 
-/** Term notes become `word（English：note）`; the 对照原文 toggle goes. */
+/** Term notes become `word（English：note）`; the reader bar goes. */
 export const feedTerms = (html: string) =>
   html
     .replace(TOGGLE_BAR, "")

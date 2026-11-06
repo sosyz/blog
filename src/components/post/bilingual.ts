@@ -1,9 +1,11 @@
 /*
  * Bilingual notes on the client (markup from src/lib/markdown/bilingual.ts):
  *
- * - 对照原文 / 对照译文: shows the toggle the build left `hidden` and switches
- *   the paired blocks (`blockquote.orig` / `.trans`) on and off for this
- *   page view. Nothing is stored.
+ * - Reader bar: shows the bar the build left `hidden` and applies the
+ *   reader's settings to the body: the paired blocks (`blockquote.orig` /
+ *   `.trans`) shown, blurred until opened, or hidden (`data-pairs`); 词义,
+ *   the other language above each term (`data-gloss`). Settings are kept in
+ *   localStorage for every bilingual note; prose.css does the showing.
  * - Term notes: CSS shows a note on hover and keyboard focus without any
  *   script. Here a click or tap pins it open (`aria-expanded`), one at a
  *   time; Esc, a click elsewhere or the drawer closing puts it away. Before a
@@ -17,38 +19,177 @@
 import { onDrawerClose, onDrawerRendered } from "@/scripts/canvas/api";
 
 const BODY = "[data-post-body]";
-const TOGGLE = ".bi-toggle";
+const BAR = ".bi-bar";
+const PAIR_BUTTON = ".bi-opt";
+const OPTION_BUTTON = ".bi-toggle";
+const PAIRS = ":is(.orig, .trans)";
 const TERM = ".term";
 const TERM_BUTTON = ".term-btn";
 const TERM_NOTE = ".term-pop";
-/** Set on the body while its originals are hidden; prose.css hides them. */
-const ORIGINALS_OFF = "originalsOff";
 const ABOVE = "is-above";
 /** Hides a note that hover or focus would show, after Esc or a closing click. */
 const DISMISSED = "is-dismissed";
+/** A blurred paired block the reader has opened. */
+const REVEALED = "is-revealed";
 /** Keep a note this far from the article's edges and the window's bottom. */
 const EDGE_PX = 8;
 
-/* ---------- 对照原文 ---------- */
+/* ---------- reader settings ---------- */
 
-const showToggles = (root: Document | HTMLElement) => {
-  for (const bar of root.querySelectorAll<HTMLElement>(".bi-bar[hidden]")) {
-    bar.hidden = false;
+type PairMode = "show" | "blur" | "hide";
+type ReaderOption = "gloss";
+interface Settings {
+  gloss: boolean;
+  pairs: PairMode;
+}
+
+const STORAGE_KEY = "journal:bilingual";
+const PAIR_MODES: readonly PairMode[] = ["show", "blur", "hide"];
+const DEFAULTS: Settings = { gloss: false, pairs: "show" };
+
+/** Fallback when storage is blocked: settings last for this page view. */
+let current: Settings = DEFAULTS;
+
+const isPairMode = (value: unknown): value is PairMode =>
+  PAIR_MODES.includes(value as PairMode);
+
+const loadSettings = (): Settings => {
+  try {
+    const saved: unknown = JSON.parse(
+      localStorage.getItem(STORAGE_KEY) ?? "null"
+    );
+    if (saved && typeof saved === "object") {
+      const { gloss, pairs } = saved as Partial<Settings>;
+      current = {
+        gloss: gloss === true,
+        pairs: isPairMode(pairs) ? pairs : "show",
+      };
+    }
+  } catch {
+    // Private mode or blocked storage: keep the in-memory settings.
+  }
+  return current;
+};
+
+const saveSettings = (settings: Settings) => {
+  current = settings;
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(settings));
+  } catch {
+    // Not stored; the settings still hold until the page reloads.
   }
 };
 
-const flipOriginals = (button: HTMLButtonElement) => {
-  const body = button.closest<HTMLElement>(BODY);
-  if (!body) {
+/* ---------- applying settings ---------- */
+
+const setFlag = (body: HTMLElement, name: string, on: boolean) => {
+  if (on) {
+    body.dataset[name] = "";
+  } else {
+    delete body.dataset[name];
+  }
+};
+
+/** Blurred blocks take keyboard focus, which opens them (prose.css). */
+const setPairFocus = (body: HTMLElement, blurred: boolean) => {
+  for (const pair of body.querySelectorAll<HTMLElement>(PAIRS)) {
+    pair.classList.remove(REVEALED);
+    if (blurred) {
+      pair.tabIndex = 0;
+    } else {
+      pair.removeAttribute("tabindex");
+    }
+  }
+};
+
+const applySettings = (body: HTMLElement, settings: Settings) => {
+  const bar = body.querySelector<HTMLElement>(BAR);
+  if (!bar) {
     return;
   }
-  const showing = button.getAttribute("aria-pressed") !== "true";
-  button.setAttribute("aria-pressed", String(showing));
-  if (showing) {
-    delete body.dataset[ORIGINALS_OFF];
+  if (settings.pairs === "show") {
+    delete body.dataset.pairs;
   } else {
-    body.dataset[ORIGINALS_OFF] = "";
+    body.dataset.pairs = settings.pairs;
   }
+  setPairFocus(body, settings.pairs === "blur");
+  setFlag(body, "gloss", settings.gloss);
+  for (const button of bar.querySelectorAll<HTMLElement>(PAIR_BUTTON)) {
+    button.setAttribute(
+      "aria-pressed",
+      String(button.dataset.pairs === settings.pairs)
+    );
+  }
+  for (const button of bar.querySelectorAll<HTMLElement>(OPTION_BUTTON)) {
+    const option = button.dataset.reader as ReaderOption | undefined;
+    button.setAttribute("aria-pressed", String(option && settings[option]));
+  }
+};
+
+/** Show the bar, without the options this note has nothing for. */
+const showBar = (body: HTMLElement) => {
+  const bar = body.querySelector<HTMLElement>(`${BAR}[hidden]`);
+  if (!bar) {
+    return;
+  }
+  const has = {
+    gloss: body.querySelector(`${TERM_BUTTON}[data-gloss]`) !== null,
+  };
+  for (const button of bar.querySelectorAll<HTMLElement>(OPTION_BUTTON)) {
+    const option = button.dataset.reader as ReaderOption | undefined;
+    button.hidden = !(option && has[option]);
+  }
+  bar.hidden = false;
+  applySettings(body, loadSettings());
+};
+
+const showBars = (root: Document | HTMLElement) => {
+  const bodies =
+    root instanceof HTMLElement && root.matches(BODY)
+      ? [root]
+      : root.querySelectorAll<HTMLElement>(BODY);
+  for (const body of bodies) {
+    showBar(body);
+  }
+};
+
+/** A click in the bar: change one setting, everywhere it shows. */
+const onBarClick = (target: Element) => {
+  const pairs = target.closest<HTMLElement>(PAIR_BUTTON)?.dataset.pairs;
+  const option = target.closest<HTMLElement>(OPTION_BUTTON)?.dataset.reader as
+    | ReaderOption
+    | undefined;
+  if (!(isPairMode(pairs) || option)) {
+    return false;
+  }
+  const next = { ...current };
+  if (isPairMode(pairs)) {
+    next.pairs = pairs;
+  } else if (option) {
+    next[option] = !next[option];
+  }
+  saveSettings(next);
+  for (const body of document.querySelectorAll<HTMLElement>(BODY)) {
+    applySettings(body, next);
+  }
+  return true;
+};
+
+/** A click on a blurred block opens or closes it; links wait until open. */
+const onPairClick = (event: MouseEvent, target: Element) => {
+  const pair = target.closest<HTMLElement>(
+    `${BODY}[data-pairs="blur"] ${PAIRS}`
+  );
+  if (!pair) {
+    return false;
+  }
+  if (target.closest("a") && !pair.classList.contains(REVEALED)) {
+    event.preventDefault();
+  } else if (target.closest("a")) {
+    return true;
+  }
+  pair.classList.toggle(REVEALED);
+  return true;
 };
 
 /* ---------- term notes ---------- */
@@ -117,9 +258,7 @@ const toggleTerm = (button: HTMLButtonElement) => {
 
 document.addEventListener("click", (event) => {
   const target = event.target instanceof Element ? event.target : null;
-  const toggle = target?.closest<HTMLButtonElement>(TOGGLE);
-  if (toggle) {
-    flipOriginals(toggle);
+  if (target && (onBarClick(target) || onPairClick(event, target))) {
     return;
   }
   const button = target?.closest<HTMLButtonElement>(TERM_BUTTON);
@@ -183,6 +322,18 @@ document.addEventListener("pointerout", (event) => {
   }
 });
 
-onDrawerRendered(({ bodyEl }) => showToggles(bodyEl));
+// Enter or Space on a focused blurred block keeps it open (as a click would).
+document.addEventListener("keydown", (event) => {
+  const target = event.target instanceof HTMLElement ? event.target : null;
+  if (
+    (event.key === "Enter" || event.key === " ") &&
+    target?.matches(`${BODY}[data-pairs="blur"] ${PAIRS}`)
+  ) {
+    event.preventDefault();
+    target.classList.toggle(REVEALED);
+  }
+});
+
+onDrawerRendered(({ bodyEl }) => showBars(bodyEl));
 onDrawerClose(() => closeTerms());
-document.addEventListener("astro:page-load", () => showToggles(document));
+document.addEventListener("astro:page-load", () => showBars(document));

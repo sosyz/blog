@@ -291,7 +291,7 @@ Schema 定义在 `src/content.config.ts`。当前主题：AI、Web、后端、Go
 | 动效清单 1–6 和减弱动效 | `src/scripts/canvas/canvas.ts`、`camera.ts`、`input.ts`、`drawer.ts`、`src/styles/canvas.css`、`base.css` | 已完成 |
 | 动效 8：画布和列表切换 | `/` 与 `/list/` 之间靠 `<ClientRouter />` 默认的淡入淡出；窄屏首页内的画布/列表切换在 `src/styles/canvas.css` | 部分完成：窄屏首页内切换没有淡入淡出 |
 | 图片查看（FLIP 放大、拍立得外框） | `src/components/post/lightbox.ts`、`src/styles/prose.css` | 已实现 |
-| 双语对照（译文下跟原文、「对照原文」开关）和术语注解（悬浮 / 聚焦 / 点按展开，文末术语对照表） | `src/lib/markdown/bilingual.ts`、`src/components/post/bilingual.ts`、`src/styles/prose.css`；`.md` 和 RSS 里术语写成「词（English：解释）」 | 已完成；示例笔记 `src/posts/bilingual-notes-format.md` |
+| 双语对照（译文下跟原文，或英文下跟译文；阅读设置栏：显示/模糊/隐藏、词义）和术语注解（悬浮 / 聚焦 / 点按展开，文末术语对照表） | `src/lib/markdown/bilingual.ts`、`src/components/post/bilingual.ts`、`src/styles/prose.css`；`.md` 和 RSS 里术语写成「词（English：解释）」 | 已完成；示例笔记 `src/posts/bilingual-notes-format.md` |
 | 评论、博主回复 | `src/components/interact/Comments.astro`、`src/scripts/interact/comments.ts`、`src/pages/api/comments.ts` | 已完成 |
 | 划线评论和桌面便签 | `src/components/interact/InlineComments.astro`、`src/scripts/interact/inline.ts`、`anchor.ts` | 已完成 |
 | 访客贴纸 | `src/components/interact/StickerLayer.astro`、`StickerUpload.astro`、`src/scripts/interact/sticker-upload.ts`、`src/pages/api/stickers/` | 已完成 |

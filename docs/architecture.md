@@ -61,7 +61,7 @@ src/
   components/
     seo/Seo.astro         <head> 元信息和 JSON-LD            （SEO）
     post/PostBody.astro   文章 HTML；post/marks.ts 画 Rough Notation （正文）
-    post/bilingual.ts     「对照原文」开关和术语注解的展开、定位（正文）
+    post/bilingual.ts     双语阅读设置栏（对照块显示/模糊/隐藏、词义）和术语注解的展开、定位（正文）
     canvas/*              画布、工具条、卡片、列表              （画布）
     drawer/Drawer.astro   包住 PostBody 的抽屉                  （画布）
     post/CopyrightSlip.astro  笔记末尾的版权纸条（作者、原文链接和复制、日期、协议）
