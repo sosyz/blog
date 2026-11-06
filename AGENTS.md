@@ -106,7 +106,7 @@ Sonui 的博客 2.0：一本灵感手账。首页是一块无限画布，中央�
    | `heroImage` | 可选，相对路径（`../assets/covers/…` 或 `../assets/posts/<slug>/…`）。踩坑卡片上贴成拍立得（装饰性，`alt` 为空）；也是分享图（裁成 1200×630）。随想卡片不显示它。 |
 
 3. **放配图**：放进 `src/assets/posts/<slug>/`，文件名用小写短横线，正文里写 `![替代文字](../assets/posts/<slug>/xxx.png)`。替代文字自己写，用中文描述图里的内容，不写「图片」「照片」这类词。只有图片的段落会显示成拍立得。构建时的 AI 替代文字（`src/lib/ai/image.ts`）只在图片完全没有 `alt` 属性时才调用，Markdown 图片总会带 `alt`，所以不要指望它补。
-4. **用手账元素**（详见 [src/lib/markdown/README.md](src/lib/markdown/README.md)）：代码块写语言，想要文件名标签就写 ```` ```ts title="gateway.ts" ````；`==重点==` 画荧光笔；`> [!aside] 吐槽` 开头的引用块变成页边便利贴；脚注显示为「注释」。翻译文章：译文段落后面紧跟 `> [!en]` 开头的原文引用块，术语写 `[译名]{English | 一句解释}`（悬浮注解，文末自动生成术语对照表），详见 [docs/bilingual-notes.md](docs/bilingual-notes.md)。```` ```mermaid ```` 画成手绘图：块里先写 `accTitle: 一句话标题` 和 `accDescr: 一句话说明`（读屏软件读它们），然后 `bun run diagrams` 把图渲染成 `src/assets/diagrams/<哈希>.svg` 并一起提交；改了图就再跑一次。构建只内联这些 SVG，缺了就失败，不需要浏览器。
+4. **用手账元素**（详见 [src/lib/markdown/README.md](src/lib/markdown/README.md)）：代码块写语言，想要文件名标签就写 ```` ```ts title="gateway.ts" ````；`==重点==` 画荧光笔；`> [!aside] 吐槽` 开头的引用块变成页边便利贴；脚注显示为「注释」。翻译文章：译文段落后面紧跟 `> [!en]` 开头的原文引用块（英文为主时反过来：英文段落后面紧跟 `> [!zh]` 译文），术语写 `[译名]{English | 一句解释}`（悬浮注解，文末自动生成术语对照表），详见 [docs/bilingual-notes.md](docs/bilingual-notes.md)。```` ```mermaid ```` 画成手绘图：块里先写 `accTitle: 一句话标题` 和 `accDescr: 一句话说明`（读屏软件读它们），然后 `bun run diagrams` 把图渲染成 `src/assets/diagrams/<哈希>.svg` 并一起提交；改了图就再跑一次。构建只内联这些 SVG，缺了就失败，不需要浏览器。
 5. **画布会自动处理**：卡片进入对应主题堆；胶带颜色、回形针、倾斜角和偏移由 slug 决定，每次构建都一样；RSS、sitemap、`llms.txt`、`llms-full.txt`、`/notes/<slug>.md` 都自动包含新笔记。不需要手动摆放。
 6. **预览**：`bun run dev`，打开 `/notes/<slug>/`，再看一眼 `/`（卡片在哪堆、摘要是否截断）和 `/notes/<slug>.md`。然后 `bun run fonts`（约 2 秒，把新笔记用到的字放进全站字体文件，否则这些字要多下载切片），最后跑 `bun run build`：frontmatter、`related`、图片路径的错误都在这一步暴露。
 

@@ -29,16 +29,17 @@ export const feedDiagrams = (html: string, pageUrl: string) =>
 // The span may end with the punctuation that followed the term.
 const TERM_NOTE =
   /<span class="term"><button[^>]*>([\s\S]*?)<\/button><span class="term-pop"[^>]*>([\s\S]*?)<\/span>([^<]*)<\/span>/g;
-const NOTE_ENGLISH = /^<b lang="en">([\s\S]*?)<\/b>\s*/;
+/** The other language's word, first in the note (English or Chinese). */
+const NOTE_WORD = /^<b lang="[^"]*">([\s\S]*?)<\/b>\s*/;
 const TOGGLE_BAR = /<div class="bi-bar"[^>]*>[\s\S]*?<\/div>/g;
 
-/** Term notes become `word（English：note）`; the originals toggle goes. */
+/** Term notes become `word（English：note）`; the 对照原文 toggle goes. */
 export const feedTerms = (html: string) =>
   html
     .replace(TOGGLE_BAR, "")
     .replace(TERM_NOTE, (_all, word, note, trailing) => {
-      const english = NOTE_ENGLISH.exec(note)?.[1] ?? "";
-      const rest = note.replace(NOTE_ENGLISH, "").trim();
-      const inside = [english, rest].filter((part) => part !== "").join("：");
+      const other = NOTE_WORD.exec(note)?.[1] ?? "";
+      const rest = note.replace(NOTE_WORD, "").trim();
+      const inside = [other, rest].filter((part) => part !== "").join("：");
       return `${inside === "" ? word : `${word}（${inside}）`}${trailing}`;
     });

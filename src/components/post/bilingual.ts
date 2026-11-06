@@ -1,9 +1,9 @@
 /*
  * Bilingual notes on the client (markup from src/lib/markdown/bilingual.ts):
  *
- * - 对照原文: shows the toggle the build left `hidden` and switches the
- *   originals (`blockquote.orig`) on and off for this page view. Nothing is
- *   stored.
+ * - 对照原文 / 对照译文: shows the toggle the build left `hidden` and switches
+ *   the paired blocks (`blockquote.orig` / `.trans`) on and off for this
+ *   page view. Nothing is stored.
  * - Term notes: CSS shows a note on hover and keyboard focus without any
  *   script. Here a click or tap pins it open (`aria-expanded`), one at a
  *   time; Esc, a click elsewhere or the drawer closing puts it away. Before a

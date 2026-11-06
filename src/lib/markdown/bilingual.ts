@@ -1,13 +1,14 @@
 /*
- * Bilingual notes: original-language paragraphs under their translation, and
- * term notes that open on hover, focus or tap.
+ * Bilingual notes: each paragraph with its pair right under it (the
+ * original under a translation, or the translation under an English
+ * original), and term notes that open on hover, focus or tap.
  *
  * Loaded by astro.config.mjs (through ./config.ts), so imports stay relative.
  * See ./README.md (「双语对照与术语注解」) for the syntax and the HTML.
  *
  * Every block stays a direct child of the post body, so inline comments
- * (`:scope > p` in src/scripts/interact/inline.ts) still land on the
- * translated paragraphs. Originals, the toggle and the glossary carry
+ * (`:scope > p` in src/scripts/interact/inline.ts) still land on the main
+ * text. The paired blocks, the toggle and the glossary carry
  * `data-no-annotate`.
  */
 import type { SatteriProcessorOptions } from "@astrojs/markdown-satteri";
@@ -52,31 +53,95 @@ const textOf = (node: ElementContent): string => {
   return node.type === "element" ? node.children.map(textOf).join("") : "";
 };
 
-/* ---------- originals: > [!en] ---------- */
+/* ---------- paired blocks: > [!en] and > [!zh] ---------- */
 
-// `> [!en]` on the first line of a blockquote. Text after the marker on the
-// same line is part of the original (handy for a heading's original).
-const ORIGINAL_MARKER = /^[ \t]*\[!en\][ \t]*\n?/i;
+// `> [!en]` (or `> [!zh]`) on the first line of a blockquote. Text after the
+// marker on the same line is part of the block (handy for a heading's pair).
+const PAIR_MARKER = /^[ \t]*\[!(en|zh)\][ \t]*\n?/i;
 export const ORIGINAL_LABEL = "原文";
 export const TOGGLE_LABEL = "对照原文";
+export const TRANSLATION_TOGGLE_LABEL = "对照译文";
+/** The page's own language (src/layouts/Base.astro). */
+const PAGE_LANG = "zh-CN";
+
+/** Chinese characters and full-width punctuation. */
+const CJK = /[\p{Script=Han}\u3000-\u303f\uff01-\uff60]/u;
+const LATIN = /[A-Za-z]/;
+/** Brace parts of term syntax, which hold the other language. */
+const TERM_BRACES = /\]\{[^{}\n]*\}/g;
+/** Top-level blocks that may be written in English. */
+const PROSE_BLOCKS = new Set([
+  "blockquote",
+  "h1",
+  "h2",
+  "h3",
+  "h4",
+  "h5",
+  "h6",
+  "ol",
+  "p",
+  "table",
+  "ul",
+]);
+
+/** The language of a short piece of text: Chinese if it has any. */
+export const langOf = (value: string) => (CJK.test(value) ? PAGE_LANG : "en");
+
+const PAIRS = {
+  en: { className: ["orig"], lang: "en" },
+  zh: { className: ["trans"], lang: PAGE_LANG },
+} as const;
+
+/** English top-level blocks, each with a copy marked `lang="en"`. */
+const englishBlocks = (root: Readonly<Root>) => {
+  const marked = new Map<RootContent, Element>();
+  for (const block of root.children) {
+    if (
+      block.type !== "element" ||
+      !PROSE_BLOCKS.has(block.tagName) ||
+      block.properties?.lang !== undefined
+    ) {
+      continue;
+    }
+    const words = textOf(block).replace(TERM_BRACES, "]");
+    if (LATIN.test(words) && !CJK.test(words)) {
+      marked.set(block, {
+        ...block,
+        properties: { ...block.properties, lang: "en" },
+      });
+    }
+  }
+  return marked;
+};
 
 /**
  * A blockquote that starts with `[!en]` is the original of the block right
- * before it:
+ * before it, and one that starts with `[!zh]` is its translation (a note
+ * written in English, translated underneath):
  * <blockquote class="orig" lang="en" data-no-annotate>…</blockquote>
+ * <blockquote class="trans" lang="zh-CN" data-no-annotate>…</blockquote>
  * When a note has any, a toggle goes first in the body (hidden until
- * src/components/post/bilingual.ts wires it up):
+ * src/components/post/bilingual.ts wires it up), 对照译文 when the note has
+ * more translations than originals:
  * <div class="bi-bar" data-no-annotate hidden>
  *   <button type="button" class="bi-toggle" aria-pressed="true">对照原文</button>
  * </div>
+ * In a note with translations, the English blocks get `lang="en"`.
  */
 export const bilingualOriginals = (): HastPlugin => {
-  let originals = 0;
+  const count = { en: 0, zh: 0 };
   return {
     after(root, ctx) {
-      if (originals === 0) {
+      if (count.en + count.zh === 0) {
         return;
       }
+      if (count.zh > 0) {
+        for (const [block, marked] of englishBlocks(root)) {
+          ctx.replaceNode(block, marked);
+        }
+      }
+      const label =
+        count.zh > count.en ? TRANSLATION_TOGGLE_LABEL : TOGGLE_LABEL;
       const bar = element(
         "div",
         { className: ["bi-bar"], dataNoAnnotate: "", hidden: true },
@@ -84,7 +149,7 @@ export const bilingualOriginals = (): HastPlugin => {
           element(
             "button",
             { ariaPressed: "true", className: ["bi-toggle"], type: "button" },
-            [text(TOGGLE_LABEL)]
+            [text(label)]
           ),
         ]
       );
@@ -98,11 +163,12 @@ export const bilingualOriginals = (): HastPlugin => {
         );
         const lead = first?.tagName === "p" ? first.children.at(0) : undefined;
         const match =
-          lead?.type === "text" ? ORIGINAL_MARKER.exec(lead.value) : null;
+          lead?.type === "text" ? PAIR_MARKER.exec(lead.value) : null;
         if (!(first && lead?.type === "text" && match)) {
           return;
         }
-        originals += 1;
+        const kind = match[1]?.toLowerCase() === "zh" ? "zh" : "en";
+        count[kind] += 1;
         const rest = lead.value.slice(match[0].length);
         const paragraph: Element = {
           ...first,
@@ -114,11 +180,12 @@ export const bilingualOriginals = (): HastPlugin => {
         const children = quote.children
           .map((child) => (child === first ? paragraph : child))
           .filter((child) => !(isBlankText(child) || isEmptyParagraph(child)));
+        const { className, lang } = PAIRS[kind];
         ctx.replaceNode(
           quote,
           element(
             "blockquote",
-            { className: ["orig"], dataNoAnnotate: "", lang: "en" },
+            { className: [...className], dataNoAnnotate: "", lang },
             children
           )
         );
@@ -153,11 +220,14 @@ export const GLOSSARY_TITLE = "术语对照";
 export const GLOSSARY_ID = "glossary";
 
 export interface Term {
-  /** The original wording, e.g. "cognitive surrender"; may be empty. */
+  /**
+   * The word in the other language, e.g. "cognitive surrender" for 认知投降
+   * (or 认知投降 for "cognitive surrender" in an English note); may be empty.
+   */
   readonly en: string;
   /** A one-line explanation; may be empty. */
   readonly note: string;
-  /** The word as it reads in the translation. */
+  /** The word as it reads in the text. */
   readonly term: string;
 }
 
@@ -174,9 +244,9 @@ export const parseTerm = (term: string, inside: string): Term => {
   return { en: en.trim(), note: note.join("|").trim(), term: term.trim() };
 };
 
-/** The note under a term: the original wording in bold, then the explanation. */
+/** The note under a term: the other language in bold, then the explanation. */
 const termNote = ({ en, note }: Term): ElementContent[] => [
-  ...(en === "" ? [] : [element("b", { lang: "en" }, [text(en)])]),
+  ...(en === "" ? [] : [element("b", { lang: langOf(en) }, [text(en)])]),
   ...(en !== "" && note !== "" ? [text(" ")] : []),
   ...(note === "" ? [] : [text(note)]),
 ];
@@ -222,11 +292,15 @@ const termElement = (
 /** The glossary row for one term: <dt>, then the English and the note. */
 const glossaryRow = (found: Term): Element =>
   element("div", {}, [
-    element("dt", {}, [text(found.term)]),
+    element("dt", langOf(found.term) === "en" ? { lang: "en" } : {}, [
+      text(found.term),
+    ]),
     ...(found.en === ""
       ? []
       : [
-          element("dd", { className: ["gl-en"], lang: "en" }, [text(found.en)]),
+          element("dd", { className: ["gl-en"], lang: langOf(found.en) }, [
+            text(found.en),
+          ]),
         ]),
     ...(found.note === ""
       ? []

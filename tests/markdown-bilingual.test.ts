@@ -213,3 +213,40 @@ describe("feedTerms", () => {
     );
   });
 });
+
+describe("English notes: > [!zh]", () => {
+  const note =
+    "Offloading is [fine]{没问题 | 可以接受}. **Bold.**\n\n> [!zh]\n> 卸载**没问题。**然后\n";
+
+  test("a [!zh] quote is the translation, and the English gets lang", async () => {
+    const html = await render(note);
+    expect(html).toContain(
+      '<blockquote class="trans" data-no-annotate="" lang="zh-CN"><p>卸载<strong>没问题。</strong>然后</p></blockquote>'
+    );
+    expect(html).toContain('<p lang="en">Offloading is <span class="term">');
+    expect(html).toContain('type="button">对照译文</button>');
+  });
+
+  test("an English term's note and glossary row are marked Chinese", async () => {
+    const html = await render(note);
+    expect(html).toContain('<b lang="zh-CN">没问题</b> 可以接受');
+    expect(html).toContain(
+      '<dt lang="en">fine</dt><dd class="gl-en" lang="zh-CN">没问题</dd>'
+    );
+    expect(plainTermNotes("is [fine]{没问题 | 可以}.")).toBe(
+      "is fine（没问题：可以）."
+    );
+    expect(feedTerms(html)).toContain(
+      "Offloading is fine（没问题：可以接受）."
+    );
+  });
+
+  test("Chinese blocks and a Chinese note keep their language", async () => {
+    const html = await render("中文段落。\n\n> [!zh]\n> 译文\n\n## Heading\n");
+    expect(html).toContain("<p>中文段落。</p>");
+    expect(html).toContain('<h2 lang="en" id="heading">');
+    const chinese = await render("译文。\n\n> [!en]\n> Original.\n");
+    expect(chinese).toContain('type="button">对照原文</button>');
+    expect(chinese).not.toContain('<p lang="en">');
+  });
+});

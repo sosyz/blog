@@ -768,9 +768,9 @@
   margin-top: 6px;
 }
 
-/* ---------- bilingual notes: > [!en] and [术语]{English | 解释} ---------- */
+/* ---------- bilingual notes: > [!en], > [!zh] and [术语]{English | 解释} ---------- */
 
-/* 对照原文 toggle, first in the body; the script removes `hidden`. */
+/* 对照原文 / 对照译文 toggle, first in the body; the script removes `hidden`. */
 .post-body .bi-bar {
   display: flex;
   justify-content: flex-end;
@@ -806,7 +806,7 @@
     border-color var(--dur-fast) var(--out);
 }
 
-/* A hand-drawn tick box: ticked while the originals show. */
+/* A hand-drawn tick box: ticked while the paired blocks show. */
 .post-body .bi-toggle::before {
   display: inline-grid;
   place-content: center;
@@ -829,8 +829,9 @@
   border-color: var(--field-line);
 }
 
-/* The original sits right under its translation, in pencil. */
-.post-body .orig {
+/* The pair sits right under its paragraph, in pencil: the original under a
+ * translation (.orig), or the translation under an English original (.trans). */
+.post-body :is(.orig, .trans) {
   padding: 2px 0 2px 14px;
   margin: -4px 0 18px;
   font-family: var(--body);
@@ -838,7 +839,7 @@
   border-left: 2px dashed var(--faint-mark);
 }
 
-.post-body .orig::before {
+.post-body :is(.orig, .trans)::before {
   display: block;
   font-family: var(--hand);
   font-size: 12px;
@@ -847,8 +848,12 @@
   content: "原文";
 }
 
-.post-body blockquote.orig p,
-.post-body blockquote.orig li {
+.post-body .trans::before {
+  content: "译文";
+}
+
+.post-body blockquote:is(.orig, .trans) p,
+.post-body blockquote:is(.orig, .trans) li {
   font-family: var(--body);
   font-size: 15px;
   line-height: 1.75;
@@ -856,17 +861,17 @@
 }
 
 /* A heading's original: one quiet line under the heading. */
-.post-body > h2 + .orig,
-.post-body > h3 + .orig {
+.post-body > h2 + :is(.orig, .trans),
+.post-body > h3 + :is(.orig, .trans) {
   margin-top: -6px;
 }
 
-.post-body > h2 + blockquote.orig p,
-.post-body > h3 + blockquote.orig p {
+.post-body > h2 + blockquote:is(.orig, .trans) p,
+.post-body > h3 + blockquote:is(.orig, .trans) p {
   font-size: 14px;
 }
 
-.post-body[data-originals-off] .orig {
+.post-body[data-originals-off] :is(.orig, .trans) {
   display: none;
 }
 
@@ -989,6 +994,11 @@
   font-size: 15px;
   font-style: italic;
   color: var(--pencil);
+}
+
+/* In an English note the other language is Chinese: no slanted 汉字. */
+.post-body .glossary .gl-en:lang(zh) {
+  font-style: normal;
 }
 
 .post-body .glossary .gl-note {
