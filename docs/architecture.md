@@ -62,6 +62,7 @@ src/
     seo/Seo.astro         <head> 元信息和 JSON-LD            （SEO）
     post/PostBody.astro   文章 HTML；post/marks.ts 画 Rough Notation （正文）
     post/bilingual.ts     双语阅读设置栏（对照块显示/模糊/隐藏、词义）和术语注解的展开、定位（正文）
+    post/rag.ts           行尾整理：每段按浏览器原来的行数整段重新选换行位置（rag-lines.ts 是纯函数）；换行是空的 span.rag-br，行动了就在正文上触发 rag:set（正文）
     canvas/*              画布、工具条、卡片、列表              （画布）
     drawer/Drawer.astro   包住 PostBody 的抽屉                  （画布）
     post/CopyrightSlip.astro  笔记末尾的版权纸条（作者、原文链接和复制、日期、协议）

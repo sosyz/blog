@@ -292,6 +292,7 @@ Schema 定义在 `src/content.config.ts`。当前主题：AI、Web、后端、Go
 | 动效 8：画布和列表切换 | `/` 与 `/list/` 之间靠 `<ClientRouter />` 默认的淡入淡出；窄屏首页内的画布/列表切换在 `src/styles/canvas.css` | 部分完成：窄屏首页内切换没有淡入淡出 |
 | 图片查看（FLIP 放大、拍立得外框） | `src/components/post/lightbox.ts`、`src/styles/prose.css` | 已实现 |
 | 双语对照（译文下跟原文，或英文下跟译文；阅读设置栏：显示/模糊/隐藏、词义）和术语注解（悬浮 / 聚焦 / 点按展开，文末术语对照表） | `src/lib/markdown/bilingual.ts`、`src/components/post/bilingual.ts`、`src/styles/prose.css`；`.md` 和 RSS 里术语写成「词（English：解释）」 | 已完成；示例笔记 `src/posts/bilingual-notes-format.md` |
+| 行尾整理：正文的段落和列表项整段一起选换行位置（参考 Good Rag，MIT）。行数和高度不变，文字不变；英文不在 the / of 之后断行、不把 day-to-day 拆开，中英文都不让末行只剩一个词或一个字。只调换行，不调字距 | `src/components/post/rag.ts`、`src/components/post/rag-lines.ts`、`src/styles/prose.css`（`.rag-br`、`text-wrap: pretty`） | 已完成；画布卡片、评论和标题不处理 |
 | 评论、博主回复 | `src/components/interact/Comments.astro`、`src/scripts/interact/comments.ts`、`src/pages/api/comments.ts` | 已完成 |
 | 划线评论和桌面便签 | `src/components/interact/InlineComments.astro`、`src/scripts/interact/inline.ts`、`anchor.ts` | 已完成 |
 | 访客贴纸 | `src/components/interact/StickerLayer.astro`、`StickerUpload.astro`、`src/scripts/interact/sticker-upload.ts`、`src/pages/api/stickers/` | 已完成 |

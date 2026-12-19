@@ -67,6 +67,7 @@ only; replace them when 1.0 is released (`bun run fonts`).
 | transformers.js (`@huggingface/transformers` 4.3.0; runs the sticker cutout model in a Web Worker) | Apache-2.0 | <https://github.com/huggingface/transformers.js> |
 | ONNX Runtime Web (`onnxruntime-web` 1.31.0-dev, bundled JS + `public/ort/<version>/ort-wasm-simd-threaded.{mjs,wasm}`), Copyright (c) Microsoft Corporation | MIT | <https://github.com/microsoft/onnxruntime> |
 | GitHub mark (`mark-github-16` from Octicons, inlined as SVG on the 「用 GitHub 登录」 button in `src/scripts/interact/auth.ts`), Copyright (c) GitHub Inc. | MIT | <https://github.com/primer/octicons> |
+| Good Rag (the line-breaking cost model and English phrase lists in `src/components/post/rag-lines.ts` are adapted from its engine; the package itself is not shipped), Copyright (c) 2026 Jean Chen | MIT | <https://goodrag.design> |
 
 ## Sticker workshop (贴纸工坊)
 

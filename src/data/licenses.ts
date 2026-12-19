@@ -174,6 +174,16 @@ export const COMPONENTS: readonly Component[] = [
     url: "https://github.com/CatsJuice/sticker-forge",
     usedFor: "贴纸工坊的抠图前后处理、白边描边和撕贴纸的卷曲效果",
   },
+  {
+    copyright: ["Copyright (c) 2026 Jean Chen"],
+    group: "browser",
+    id: "good-rag",
+    license: "MIT",
+    name: "Good Rag（改写的断行规则）",
+    shipsToBrowser: true,
+    url: "https://goodrag.design",
+    usedFor: "正文每段的行尾：整段一起决定在哪里换行，避免末行只剩一个词",
+  },
 
   // Fonts.
   {
