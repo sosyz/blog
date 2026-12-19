@@ -29,7 +29,17 @@
   font-family: var(--body);
   font-size: 17px;
   line-height: 1.9;
+  /* No last line of one word, where the browser can; rag.ts then sets the
+   * whole paragraph. */
+  text-wrap: pretty;
   overflow-wrap: anywhere;
+}
+
+/* A line end chosen by rag.ts: an empty span whose line break is generated,
+ * so it is never part of the text that is selected, copied or searched. */
+.post-body .rag-br::before {
+  white-space: pre;
+  content: "\A";
 }
 
 .post-body p {

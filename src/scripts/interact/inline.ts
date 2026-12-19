@@ -513,6 +513,8 @@ class InlineSession {
     this.on(this.drawerEl, "transitionend", () => this.follow(0));
     this.on(this.drawerEl, "animationend", () => this.follow(0));
     this.on(document, "astro:page-load", () => this.follow());
+    // Lines were set again (rag.ts): the marks moved, the height did not.
+    this.on(this.bodyEl, "rag:set", () => this.schedule());
     const resize = new ResizeObserver(() => this.schedule());
     resize.observe(this.bodyEl);
     this.cleanups.push(() => resize.disconnect());

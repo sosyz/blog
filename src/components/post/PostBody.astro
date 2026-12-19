@@ -4,7 +4,8 @@
  *
  * Markup comes from the Markdown pipeline in src/lib/markdown/ (code slips,
  * polaroid paragraphs, <mark>, originals and term notes); typography is
- * src/styles/prose.css.
+ * src/styles/prose.css. rag.ts then chooses where the lines of each paragraph
+ * end.
  *
  * `<Content />` must stay a direct child of the `[data-post-body]` element:
  * inline comments and margin notes select `:scope > p`, `:scope > ul > li`,
@@ -30,4 +31,5 @@ const { Content } = await render(entry);
   import "./marks.ts";
   import "./lightbox.ts";
   import "./bilingual.ts";
+  import "./rag.ts";
 </script>

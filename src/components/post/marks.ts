@@ -11,6 +11,7 @@
  */
 import type { RoughAnnotation } from "rough-notation/lib/model";
 import { onDrawerRendered, prefersReducedMotion } from "@/scripts/canvas/api";
+import { settleRagAround } from "./rag";
 
 const MARKER = "rgb(250 214 92 / 0.55)";
 const ANNOTATED = "is-annotated";
@@ -54,6 +55,8 @@ const draw = async (body: HTMLElement, force: boolean) => {
     drawn.delete(body);
     return;
   }
+  // The highlight is drawn over the lines as they are now: set them first.
+  settleRagAround(marks);
   const animate = !prefersReducedMotion();
   const annotations = marks.filter(isVisible).map((mark) => {
     mark.classList.add(ANNOTATED);
