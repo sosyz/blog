@@ -109,7 +109,7 @@ bunx wrangler secret put EDGE_ORIGIN_SECRET      # EdgeOne 回源密钥（第 7 
 
 - `IP_HASH_SALT` 不设时用 Turnstile Secret 做盐；单独设置后，以后更换 Turnstile Secret 不会让已有的 IP 哈希失效。
 - 不要在线上设置 `ADMIN_DEV_BYPASS`（它只对 localhost 生效，但也没有理由出现在线上）。
-- 可选的构建时变量 `OPENROUTER_API_KEY`（AI 替代文字）放在构建机器的 `.env` 里，不是 Worker 密钥。
+- 构建不需要任何变量或密钥（自动构建也一样）。`bun run alts` 起草替代文字用的 Workers AI 变量只放在本机 `.env` 里，不是 Worker 密钥。
 - GitHub 登录的 `GITHUB_CLIENT_SECRET` 在第 10 步设置。
 
 没有配置密钥时，页面照常可用，评论和贴纸接口会返回「人机验证还没配置好」，后台返回「后台还没配置 Cloudflare Access」。没有配置 GitHub 登录时，表单只提供昵称留言，其它功能不受影响。

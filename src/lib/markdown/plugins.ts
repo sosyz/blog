@@ -403,7 +403,7 @@ const EXTERNAL = /^(?:[a-z][a-z0-9+.-]*:|\/\/)/i;
  * Give local article pictures `widths` and `sizes`, which Astro's image pass
  * (right after these plugins) turns into srcset / sizes, so a phone gets a
  * 400–800px file instead of the full-size one. Sätteri passes property
- * values on as strings; the image service (src/lib/ai/image.ts) reads the
+ * values on as strings; the image service (src/lib/build/image-service.ts) reads the
  * widths back as numbers. Remote and data: images are left alone.
  */
 export const responsivePictures: HastPlugin = {

@@ -5,12 +5,12 @@ Blog 2.0：一本画在无限画布上的手绘手账。设计决定见 [design.
 ## 技术栈
 
 - **Astro 7.3**，页面在构建时预渲染（默认静态输出）。只有声明了 `export const prerender = false` 的路由（`src/pages/api/**`、`src/pages/admin/**`）按需在 Worker 上运行。`compressHTML: true`，`trailingSlash: "ignore"`。
-- **@astrojs/cloudflare 14** → 一个带静态资源的 Cloudflare Worker（不用 Pages）。`imageService: "compile"`、`prerenderEnvironment: "node"`（构建时的图片服务要用 sharp 和 AI SDK）；`session: false`，所以不会自动创建 SESSION KV。
+- **@astrojs/cloudflare 14** → 一个带静态资源的 Cloudflare Worker（不用 Pages）。`imageService: "compile"`、`prerenderEnvironment: "node"`（构建时的图片服务要用 sharp）；`session: false`，所以不会自动创建 SESSION KV。
 - **D1**（绑定 `DB`）存评论、贴纸信息、审核记录和 GitHub 登录的账号与会话；**R2**（绑定 `STICKERS`）存访客贴纸图片；**Turnstile** 做人机验证；**Cloudflare Access** 保护 `/admin/` 和 `/api/admin/*`；**GitHub OAuth App** 提供可选的访客登录（见「GitHub 登录」）。
 - **不用 React，不用 Tailwind。** 交互是 Astro `<script>` 里的 TypeScript 模块；样式是纯 CSS：全局 token 和材质，加上组件内的 scoped `<style>`。原型是纯 CSS，直接移植过来。
 - 页面之间用 **`<ClientRouter />`** 切换；画布是 `transition:persist="canvas"`，切换笔记时镜头保持不动。
 - Markdown：Astro 7 默认的 Sätteri 处理器，通过 `@astrojs/markdown-satteri` 的 `satteri()` 固定版本并挂上自己的 mdast/hast 插件（`src/lib/markdown/`，详见那里的 [README](../src/lib/markdown/README.md)）。
-- 构建时 AI 生成图片替代文字（`src/lib/ai/image.ts`）：只在图片完全没有 `alt` 属性时才调用；没有 `OPENROUTER_API_KEY` 时直接用兜底文字「一张图片」，构建不会失败。
+- 替代文字写在笔记里。`bun run alts`（`scripts/fill-alts.ts`）找出 `![](…)` 这类空替代文字的配图，用看图模型起草后写回 Markdown（`src/lib/ai/alt.ts`：Workers AI 的 `@cf/qwen/qwen3.8-27b`，关掉思考；没配置时退回 OpenRouter）。构建不调模型，也不需要任何密钥；图片服务是 `src/lib/build/image-service.ts`（Astro 的 sharp 服务 + Markdown 配图的 `widths`）。
 
 ## 目录
 
@@ -20,8 +20,10 @@ wrangler.jsonc            Worker 名称、D1/R2 绑定（database_id 部署时�
 worker-configuration.d.ts `bun run cf-typegen` 生成的 Env 和运行时类型
 src/worker.ts             Worker 入口（wrangler.jsonc `main`）：先用 src/lib/server/edge.ts 认出 EdgeOne 的回源请求（x-edge-auth + EDGE_ORIGIN_SECRET），改写成 blog.sonui.cn 的请求、取访客真实 IP，再交给 Astro
 .dev.vars.example         本地 Worker 密钥模板（复制成 .dev.vars）
-.env.example              构建时变量模板（OPENROUTER_API_KEY；可选的 TURNSTILE_SITE_KEY）
+.env.example              本地变量模板（`bun run alts` 用的 Workers AI / OpenRouter；可选的 TURNSTILE_SITE_KEY）
 migrations/0001_init.sql  D1 全部表结构：users、sessions、comments、stickers、moderation_log、hidden_builtins（上线前合并成一个文件；以后改表新增 0002_*.sql）
+scripts/fill-alts.ts      给空替代文字的笔记配图起草替代文字并写回 Markdown（bun run alts；--check 只列出）
+scripts/alt-scan.ts       fill-alts 用的纯函数：找出代码块外的 Markdown 图片、清理模型输出、写回替代文字
 scripts/build-fonts.ts    把 fonts-src/ 里的中文字体切片到 public/fonts/（bun run fonts），生成 src/layouts/fonts.generated.ts
 scripts/font-chars.ts     build-fonts 用的纯函数：全站用字、unicode-range、回退字体度量
 scripts/build-diagrams.ts 把笔记里的 ```mermaid 块用本机 Chrome 渲染成手绘 SVG（bun run diagrams），SVGO 压缩后写进 src/assets/diagrams/<哈希>.svg（提交），删掉不再用的
@@ -83,7 +85,7 @@ src/
     markdown/             Markdown 管线（Sätteri 插件、代码墨水主题）
     seo/                  站点信息、版权与协议（copyright.ts）、跳转、sitemap、.md 输出、RSS 渲染、分享图脚本
     server/               API 和后台用的服务端模块（env.ts 以外都是纯函数）
-    ai/, config.ts        AI 提供方和替代文字图片服务
+    ai/, config.ts        AI 提供方（gateway.ts）和替代文字起草（alt.ts，只给 bun run alts 用）
     convert/img.ts        Bun/ffmpeg 图片转换工具（没有接入任何路由或脚本）
   styles/
     tokens.css            颜色、字体、曲线、时长、阴影、纹理 URL
@@ -390,8 +392,8 @@ window 事件（在 `WindowEventMap` 里有类型；`onDrawerOpen`、`onDrawerRe
   - `TURNSTILE_SECRET_KEY`、`ACCESS_TEAM_DOMAIN`、`ACCESS_AUD` — server/secret；线上用 `wrangler secret put`，本地放 `.dev.vars`。通过 `src/lib/server/env.ts` 读取。测试 secret：`1x0000000000000000000000000000000AA`。
   - 不在 schema 里的可选变量（`env.ts` 直接从 `env` 读）：`ADMIN_DEV_BYPASS`、`IP_HASH_SALT`、`MODERATOR`，以及 GitHub 登录的 `GITHUB_CLIENT_ID`（公开，`wrangler.jsonc` 的 `vars`）、`GITHUB_CLIENT_SECRET`（`wrangler secret put`）、`OWNER_GITHUB_ID`（`vars`，博主的数字 id）、`AUTH_DEV_LOGIN`（只在本地 `.dev.vars` 里，打开 `/api/auth/dev-login`；`ADMIN_DEV_BYPASS=1` 也会打开它）。
 - 绑定：`import { env } from "cloudflare:workers"` → `env.DB`（`D1Database`）、`env.STICKERS`（`R2Bucket`）。`Astro.locals.runtime` 已经不存在。类型来自 `worker-configuration.d.ts`；改了 `wrangler.jsonc` 后运行 `bun run cf-typegen`。
-- 按需路由：`export const prerender = false`。不要在里面用 `<Image>` / `getImage()`：自定义图片服务（sharp + AI SDK）只在构建时用。
-- `OPENROUTER_API_KEY`（可选，只在构建时）开启 AI 替代文字。`src/lib/config.ts` 还读 `MAASHUB_API_KEY`、`CLOUDFLARE_ACCOUNT_ID`、`CLOUDFLARE_GATEWAY_ID`、`CLOUDFLARE_GATEWAY_AUTH`、`CLOUDFLARE_AI_API_KEY`，目前替代文字只用 OpenRouter。
+- 按需路由：`export const prerender = false`。不要在里面用 `<Image>` / `getImage()`：自定义图片服务（sharp）只在构建时用。
+- 构建不读任何 AI 变量。`bun run alts` 通过 `src/lib/config.ts` 读 `CLOUDFLARE_ACCOUNT_ID` + `CLOUDFLARE_AI_API_KEY`（Workers AI；设了 `CLOUDFLARE_GATEWAY_ID` / `CLOUDFLARE_GATEWAY_AUTH` 就走 AI Gateway），没有时用 `OPENROUTER_API_KEY`。`MAASHUB_API_KEY` 目前没有用到。
 
 ## 字体
 

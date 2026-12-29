@@ -5,6 +5,7 @@
   "license": "MIT",
   "type": "module",
   "scripts": {
+    "alts": "bun scripts/fill-alts.ts",
     "astro": "astro",
     "build": "astro build",
     "cf-typegen": "wrangler types --env-file .dev.vars.example",

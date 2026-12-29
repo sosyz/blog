@@ -11,7 +11,7 @@ Cloudflare Worker with static assets.
 - Astro content collections, RSS, sitemap
 - Cloudflare D1, R2, Turnstile, Access (comments and visitor stickers)
 - Fonts: 小赖 Xiaolai, 朱雀仿宋 Zhuque Fangsong (split with cn-font-split), Maple Mono
-- AI SDK with OpenAI-compatible providers (build-time image alt text)
+- AI SDK with OpenAI-compatible providers (`bun run alts`: draft alt text for pictures)
 - Ultracite/Biome for TS/JS/CSS, Prettier for `.astro`
 
 ## Project Structure
@@ -63,15 +63,12 @@ Copy `.env.example` to `.env` (build time) and `.dev.vars.example` to
 `.dev.vars` (local Worker secrets). In production, set Worker secrets with
 `bunx wrangler secret put <NAME>`.
 
-AI image-alt generation reads provider configuration from environment
-variables (optional; without them the build uses a generic alt text):
+The build needs no API keys. `bun run alts` drafts alt text for pictures
+that have none, with a vision model; it reads these from `.env`:
 
-- `OPENROUTER_API_KEY`
-- `MAASHUB_API_KEY`
-- `CLOUDFLARE_ACCOUNT_ID`
-- `CLOUDFLARE_GATEWAY_ID`
-- `CLOUDFLARE_GATEWAY_AUTH`
-- `CLOUDFLARE_AI_API_KEY`
+- `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_AI_API_KEY` (Workers AI)
+- `CLOUDFLARE_GATEWAY_ID`, `CLOUDFLARE_GATEWAY_AUTH` (optional AI Gateway)
+- `OPENROUTER_API_KEY` (fallback)
 
 Do not commit real secrets.
 

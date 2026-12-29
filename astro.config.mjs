@@ -45,9 +45,9 @@ export default defineConfig({
   // Pages are prerendered; only routes with `export const prerender = false`
   // (src/pages/api/**, src/pages/admin/**) run on the Worker.
   adapter: cloudflare({
-    // Optimise images at build time with our own service (AI alt text).
+    // Optimise images at build time with our own service (sharp).
     imageService: "compile",
-    // Prerender in Node so sharp and the AI SDK work during the build.
+    // Prerender in Node so sharp works during the build.
     prerenderEnvironment: "node",
   }),
   compressHTML: true,
@@ -81,7 +81,7 @@ export default defineConfig({
   },
   image: {
     service: {
-      entrypoint: "src/lib/ai/image.ts",
+      entrypoint: "src/lib/build/image-service.ts",
     },
   },
 

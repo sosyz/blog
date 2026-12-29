@@ -57,6 +57,7 @@ Sonui 的博客 2.0：一本灵感手账。首页是一块无限画布，中央�
 | `bun run lint` | 用 Prettier 格式化 `src/**/*.astro`（会直接改文件） |
 | `bun run test` | 单元测试（`bun test tests`） |
 | `bun run fonts` | 重新切分中文字体（源文件放 `fonts-src/`，见 `scripts/build-fonts.ts` 开头） |
+| `bun run alts` | 给没写替代文字的笔记配图起草替代文字（Workers AI 看图，写回 Markdown）；`--check` 只列出不调模型，`--dry-run` 只打印，可以只传某几篇笔记的路径。变量见 `.env.example` |
 | `bun run og` | 重新生成默认分享图 `public/og-default.png`（需要 `fonts-src/xiaolai-regular.ttf`） |
 | `bun run diagrams` | 把笔记里的 Mermaid 块渲染成手绘 SVG（`src/assets/diagrams/`，要提交）；需要本机 Chrome（或 `CHROME_PATH`）和 `fonts-src/xiaolai-regular.ttf`，已有的跳过，`--force` 全部重画，升级 mermaid / svgo 后改 `DIAGRAM_CONFIG_VERSION` |
 | `bun scripts/build-tapes.ts` | 重新生成纸胶带 `public/journal/tape/*.webp` |
@@ -68,7 +69,7 @@ Sonui 的博客 2.0：一本灵感手账。首页是一块无限画布，中央�
 | `bunx wrangler deploy --dry-run` | 构建后检查 Worker 包 |
 | `bun run build && bunx wrangler deploy` | 部署；首次部署和密钥设置见 [docs/deploy.md](docs/deploy.md) |
 
-本地环境：`.env.example` 复制成 `.env`（构建时变量，如图片 alt 用的 `OPENROUTER_API_KEY`），`.dev.vars.example` 复制成 `.dev.vars`（Worker 变量和密钥，含 Turnstile 的 site key 和 secret）。Turnstile 的 site key 在运行时由 `/api/turnstile` 提供，不用写进构建；`.dev.vars.example` 里已经填好 Cloudflare 的测试 key，`.dev.vars` 里的 `ADMIN_DEV_BYPASS=1` 让本地 `/admin/` 不经过 Access。GitHub 登录的变量：`GITHUB_CLIENT_ID`（公开，线上在 `wrangler.jsonc` 的 `vars`）、`GITHUB_CLIENT_SECRET`（密钥）、`OWNER_GITHUB_ID`（博主 `sosyz` 的数字 id `30596875`，已写在 `wrangler.jsonc`）；本地不建 OAuth App 时，`.dev.vars` 的 `AUTH_DEV_LOGIN=1` 打开 `/api/auth/dev-login?login=&id=`（只对 localhost 生效，`ADMIN_DEV_BYPASS=1` 也会打开它）。详见 [docs/deploy.md](docs/deploy.md#10-github-登录可选)。
+本地环境：`.env.example` 复制成 `.env`（构建不需要任何密钥；`bun run alts` 起草替代文字用的 Workers AI 变量放这里），`.dev.vars.example` 复制成 `.dev.vars`（Worker 变量和密钥，含 Turnstile 的 site key 和 secret）。Turnstile 的 site key 在运行时由 `/api/turnstile` 提供，不用写进构建；`.dev.vars.example` 里已经填好 Cloudflare 的测试 key，`.dev.vars` 里的 `ADMIN_DEV_BYPASS=1` 让本地 `/admin/` 不经过 Access。GitHub 登录的变量：`GITHUB_CLIENT_ID`（公开，线上在 `wrangler.jsonc` 的 `vars`）、`GITHUB_CLIENT_SECRET`（密钥）、`OWNER_GITHUB_ID`（博主 `sosyz` 的数字 id `30596875`，已写在 `wrangler.jsonc`）；本地不建 OAuth App 时，`.dev.vars` 的 `AUTH_DEV_LOGIN=1` 打开 `/api/auth/dev-login?login=&id=`（只对 localhost 生效，`ADMIN_DEV_BYPASS=1` 也会打开它）。详见 [docs/deploy.md](docs/deploy.md#10-github-登录可选)。
 
 ## 写一篇新笔记
 
@@ -105,7 +106,7 @@ Sonui 的博客 2.0：一本灵感手账。首页是一块无限画布，中央�
    | `updatedDate` | 可选。有实质更新时再填：它决定主题堆的顺序（最近更新的主题离中心最近）、堆内顺序和 sitemap 的 lastmod。 |
    | `heroImage` | 可选，相对路径（`../assets/covers/…` 或 `../assets/posts/<slug>/…`）。踩坑卡片上贴成拍立得（装饰性，`alt` 为空）；也是分享图（裁成 1200×630）。随想卡片不显示它。 |
 
-3. **放配图**：放进 `src/assets/posts/<slug>/`，文件名用小写短横线，正文里写 `![替代文字](../assets/posts/<slug>/xxx.png)`。替代文字自己写，用中文描述图里的内容，不写「图片」「照片」这类词。只有图片的段落会显示成拍立得。构建时的 AI 替代文字（`src/lib/ai/image.ts`）只在图片完全没有 `alt` 属性时才调用，Markdown 图片总会带 `alt`，所以不要指望它补。
+3. **放配图**：放进 `src/assets/posts/<slug>/`，文件名用小写短横线，正文里写 `![替代文字](../assets/posts/<slug>/xxx.png)`。替代文字自己写，用中文描述图里的内容，不写「图片」「照片」这类词。只有图片的段落会显示成拍立得。先写成 `![](…)` 也行：提交前跑 `bun run alts`，它用 Workers AI 看图，按已有替代文字的风格起草，直接写回 Markdown；看一遍 diff，把不准的改掉（图想说明什么，常常只有作者知道）。已经写了的不会动。构建本身不调模型。
 4. **用手账元素**（详见 [src/lib/markdown/README.md](src/lib/markdown/README.md)）：代码块写语言，想要文件名标签就写 ```` ```ts title="gateway.ts" ````；`==重点==` 画荧光笔；`> [!aside] 吐槽` 开头的引用块变成页边便利贴；脚注显示为「注释」。翻译文章：译文段落后面紧跟 `> [!en]` 开头的原文引用块（英文为主时反过来：英文段落后面紧跟 `> [!zh]` 译文），术语写 `[译名]{English | 一句解释}`（悬浮注解，文末自动生成术语对照表），详见 [docs/bilingual-notes.md](docs/bilingual-notes.md)。```` ```mermaid ```` 画成手绘图：块里先写 `accTitle: 一句话标题` 和 `accDescr: 一句话说明`（读屏软件读它们），然后 `bun run diagrams` 把图渲染成 `src/assets/diagrams/<哈希>.svg` 并一起提交；改了图就再跑一次。构建只内联这些 SVG，缺了就失败，不需要浏览器。
 5. **画布会自动处理**：卡片进入对应主题堆；胶带颜色、回形针、倾斜角和偏移由 slug 决定，每次构建都一样；RSS、sitemap、`llms.txt`、`llms-full.txt`、`/notes/<slug>.md` 都自动包含新笔记。不需要手动摆放。
 6. **预览**：`bun run dev`，打开 `/notes/<slug>/`，再看一眼 `/`（卡片在哪堆、摘要是否截断）和 `/notes/<slug>.md`。然后 `bun run fonts`（约 2 秒，把新笔记用到的字放进全站字体文件，否则这些字要多下载切片），最后跑 `bun run build`：frontmatter、`related`、图片路径的错误都在这一步暴露。
