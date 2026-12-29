@@ -1,6 +1,6 @@
 # 部署
 
-博客部署成一个 Cloudflare Worker（带静态资源，不用 Pages），域名 `blog.sonui.cn`。页面是构建好的静态文件；只有 `/api/*` 和 `/admin/` 在 Worker 上运行，用到 D1、R2、Turnstile 和 Cloudflare Access，访客的 GitHub 登录（可选）用一个 GitHub OAuth App。代码结构见 [architecture.md](architecture.md)。
+博客部署成一个 Cloudflare Worker（带静态资源，不用 Pages；推到 `main` 自动构建部署，见「日常更新」），域名 `blog.sonui.cn`。页面是构建好的静态文件；只有 `/api/*` 和 `/admin/` 在 Worker 上运行，用到 D1、R2、Turnstile 和 Cloudflare Access，访客的 GitHub 登录（可选）用一个 GitHub OAuth App。代码结构见 [architecture.md](architecture.md)。
 
 下面的步骤按第一次上线的顺序写。控制台里的菜单名称会调整，以当前控制台为准。命令都在仓库根目录运行，用 `bunx wrangler …`（项目自带的 wrangler）。
 
@@ -306,11 +306,17 @@ bunx wrangler d1 execute sonui-blog --remote --command "SELECT github_id, login,
 
 ## 日常更新
 
+推到 `main` 就会部署：Worker `sonui-blog` 接了 Workers Builds（控制台 **Workers & Pages → sonui-blog → 设置 → 构建**，仓库 `sosyz/blog`，分支 `main`），构建命令 `bun run build`，部署命令 `bunx wrangler deploy`，根目录和构建变量留空（构建不需要密钥）。进度和日志在 **sonui-blog → 部署**，GitHub 提交上也有检查结果。
+
+自动部署不跑数据库迁移。新增了迁移文件时，**先**在本机升级线上 D1，再推送：
+
 ```bash
-bun run build
-bunx wrangler d1 migrations apply sonui-blog --remote   # 只在新增了迁移文件时
-bunx wrangler deploy
+bunx wrangler d1 migrations apply sonui-blog --remote
 ```
+
+需要手动部署时（比如回滚到某个提交之后），在干净的工作区里执行 `bun run build && bunx wrangler deploy`，工作区里没提交的改动会被一起构建进去。
+
+旧的 Pages 项目 `blog`（`blog-6mi.pages.dev`）是 2.0 之前的 Hexo 站，只为第 7 步的回滚保留；它的生产分支是早已不存在的 `master`，推送到 `main` 只会被当成预览并跳过。
 
 部署后在 EdgeOne 控制台 **缓存清除** 里按 Host 清除 `blog.sonui.cn`（或按目录清除 `https://blog.sonui.cn/`）。页面和文本端点（`/`、`/list/`、`/notes/*`、`/privacy/`、`/rss.xml`、`/llms*.txt`、`/robots.txt`、`/sitemap-*`）由 `public/_headers` 发 `s-maxage=600`，EdgeOne 缓存 10 分钟；不清除的话新内容最多晚 10 分钟出现。浏览器是 `max-age=0`，每次向 EdgeOne 重新验证。`/_astro/*` 的文件名每次构建都会变，不受影响。
 

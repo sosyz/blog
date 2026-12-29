@@ -67,7 +67,7 @@ Sonui 的博客 2.0：一本灵感手账。首页是一块无限画布，中央�
 | `bunx wrangler d1 migrations apply sonui-blog --local` | 创建 / 升级本地 D1（第一次跑 `dev` 前执行） |
 | `bunx wrangler d1 migrations apply sonui-blog --remote` | 升级线上 D1（部署前执行） |
 | `bunx wrangler deploy --dry-run` | 构建后检查 Worker 包 |
-| `bun run build && bunx wrangler deploy` | 部署；首次部署和密钥设置见 [docs/deploy.md](docs/deploy.md) |
+| `git push`（`main`） | 部署：Workers Builds 自动构建并 `wrangler deploy`；新增了迁移文件时先在本机跑 `--remote` 迁移再推送。手动部署 `bun run build && bunx wrangler deploy`；首次部署和密钥设置见 [docs/deploy.md](docs/deploy.md) |
 
 本地环境：`.env.example` 复制成 `.env`（构建不需要任何密钥；`bun run alts` 起草替代文字用的 Workers AI 变量放这里），`.dev.vars.example` 复制成 `.dev.vars`（Worker 变量和密钥，含 Turnstile 的 site key 和 secret）。Turnstile 的 site key 在运行时由 `/api/turnstile` 提供，不用写进构建；`.dev.vars.example` 里已经填好 Cloudflare 的测试 key，`.dev.vars` 里的 `ADMIN_DEV_BYPASS=1` 让本地 `/admin/` 不经过 Access。GitHub 登录的变量：`GITHUB_CLIENT_ID`（公开，线上在 `wrangler.jsonc` 的 `vars`）、`GITHUB_CLIENT_SECRET`（密钥）、`OWNER_GITHUB_ID`（博主 `sosyz` 的数字 id `30596875`，已写在 `wrangler.jsonc`）；本地不建 OAuth App 时，`.dev.vars` 的 `AUTH_DEV_LOGIN=1` 打开 `/api/auth/dev-login?login=&id=`（只对 localhost 生效，`ADMIN_DEV_BYPASS=1` 也会打开它）。详见 [docs/deploy.md](docs/deploy.md#10-github-登录可选)。
 
