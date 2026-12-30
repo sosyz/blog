@@ -24,6 +24,13 @@ export const FRIEND_LINKS: readonly FriendLink[] = [
   //   since: "2026-10-01",
   // },
   {
+    avatar: "nk-insights.webp",
+    description: "生活骇客、永久学习者、启示工程师、服务端开发。",
+    name: "NK's Insights",
+    since: "2026-12-28",
+    url: "https://insights.nico.wang/",
+  },
+  {
     avatar: "thallimega.webp",
     description: "Thallium Megalovania 的博客。",
     name: "Thallium Megalovania",
@@ -43,13 +50,6 @@ export const FRIEND_LINKS: readonly FriendLink[] = [
     name: "Barren Cat",
     since: "2026-12-28",
     url: "https://barren.cat/",
-  },
-  {
-    avatar: "nk-insights.webp",
-    description: "生活骇客、永久学习者、启示工程师、服务端开发。",
-    name: "NK's Insights",
-    since: "2026-12-28",
-    url: "https://insights.nico.wang/",
   },
   {
     avatar: "hikarilan.webp",
