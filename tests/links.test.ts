@@ -7,9 +7,11 @@ import {
   type FriendLink,
   friendInitial,
   friendInk,
+  friendSlots,
   linkProblems,
   linksJsonLd,
   MAX_DESCRIPTION_LENGTH,
+  MAX_PINNED,
   SELF_CARD,
 } from "../src/lib/links";
 
@@ -129,6 +131,27 @@ describe("friend link helpers", () => {
       "example.com/blog"
     );
     expect(displayHost("https://example.com/")).toBe("example.com");
+  });
+
+  test("pinned friends share the first spot, the rest one each", () => {
+    const a = friend({ name: "A", url: "https://a.example/" });
+    const b = friend({ name: "B", pinned: true, url: "https://b.example/" });
+    const c = friend({ name: "C", url: "https://c.example/" });
+    const d = friend({ name: "D", pinned: true, url: "https://d.example/" });
+    expect(friendSlots([a, b, c, d])).toEqual([[b, d], [a], [c]]);
+    expect(friendSlots([a, c])).toEqual([[a], [c]]);
+    expect(friendSlots([])).toEqual([]);
+  });
+
+  test("at most two friends are pinned", () => {
+    const pinned = (name: string) =>
+      friend({ name, pinned: true, url: `https://${name}.example/` });
+    const two = ["a", "b"].map(pinned);
+    expect(two.length).toBe(MAX_PINNED);
+    expect(linkProblems(two)).toEqual([]);
+    expect(linkProblems([...two, pinned("c")])).toEqual([
+      "有 3 条 pinned，最多 2 条（第一个位置轮流显示）",
+    ]);
   });
 
   test("the canvas shows a handful of cards", () => {

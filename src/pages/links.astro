@@ -7,10 +7,10 @@
  * Prerendered, in the sitemap; JSON-LD CollectionPage + ItemList.
  */
 import ExchangeCard from "@/components/links/ExchangeCard.astro";
-import FriendCard from "@/components/links/FriendCard.astro";
+import FriendSlot from "@/components/links/FriendSlot.astro";
 import SiteFooter from "@/components/site/SiteFooter.astro";
 import Base from "@/layouts/Base.astro";
-import { getFriends } from "@/lib/friends";
+import { getFriendSlots, getFriends } from "@/lib/friends";
 import { linksJsonLd } from "@/lib/links";
 import { stickerSrc, tapeSrc } from "@/scripts/canvas/seed";
 
@@ -61,9 +61,9 @@ const friends = getFriends();
 
     {friends.length > 0 && (
       <ul class="wall" aria-label="友链名片">
-        {friends.map((friend) => (
+        {getFriendSlots().map((slot) => (
           <li>
-            <FriendCard friend={friend} />
+            <FriendSlot friends={slot} />
           </li>
         ))}
       </ul>

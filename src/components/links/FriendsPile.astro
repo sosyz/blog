@@ -1,7 +1,7 @@
 ---
 /**
  * 「友链」 on the canvas: a small pile of name cards taped to the desk (the
- * first six in src/data/links.ts), the title linking to /links/, and a
+ * first six spots in src/data/links.ts; the pinned friends share the first), the title linking to /links/, and a
  * 「全部友链 →」 slip when there are more. While the list is empty it holds
  * the 「交换友链」 sticky note instead.
  *
@@ -10,13 +10,13 @@
  * search, related lines and the drawer only deal with notes.
  */
 import ExchangeCard from "@/components/links/ExchangeCard.astro";
-import FriendCard from "@/components/links/FriendCard.astro";
-import { getFriends } from "@/lib/friends";
+import FriendSlot from "@/components/links/FriendSlot.astro";
+import { getFriendSlots, getFriends } from "@/lib/friends";
 import { CANVAS_FRIENDS } from "@/lib/links";
 
 const friends = getFriends();
-const shown = friends.slice(0, CANVAS_FRIENDS);
-const more = friends.length - shown.length;
+const shown = getFriendSlots().slice(0, CANVAS_FRIENDS);
+const more = friends.length - shown.flat().length;
 ---
 
 <section class="pile friends" aria-labelledby="friends-title" data-friends>
@@ -33,9 +33,9 @@ const more = friends.length - shown.length;
   </h2>
   {shown.length > 0 ? (
     <ul class:list={["friends-wall", { "is-wide": shown.length > 1 }]}>
-      {shown.map((friend) => (
+      {shown.map((slot) => (
         <li>
-          <FriendCard friend={friend} />
+          <FriendSlot friends={slot} />
         </li>
       ))}
       <li>

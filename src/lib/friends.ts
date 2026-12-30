@@ -6,7 +6,7 @@
  */
 import type { ImageMetadata } from "astro";
 import { FRIEND_LINKS } from "@/data/links";
-import { checkedLinks, type FriendLink } from "@/lib/links";
+import { checkedLinks, type FriendLink, friendSlots } from "@/lib/links";
 
 export type Friend = FriendLink & { image?: ImageMetadata };
 
@@ -36,3 +36,6 @@ const withAvatar = (link: FriendLink): Friend => {
 /** All friends, in the order written in src/data/links.ts. */
 export const getFriends = (): Friend[] =>
   checkedLinks(FRIEND_LINKS).map(withAvatar);
+
+/** Friends by spot: the pinned ones share the first (see friendSlots). */
+export const getFriendSlots = (): Friend[][] => friendSlots(getFriends());

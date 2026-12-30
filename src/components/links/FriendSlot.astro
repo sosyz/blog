@@ -1,0 +1,91 @@
+---
+/**
+ * One spot for name cards: usually a single FriendCard; for the pinned
+ * friends (src/data/links.ts `pinned`), their two cards stacked in the same
+ * spot, taking turns twice a second.
+ *
+ * Both cards stay in the page as links: the one in front takes the clicks
+ * (z-index), the turns pause while the spot is hovered or holds focus, and a
+ * card with keyboard focus comes to the front. With reduced motion the two
+ * cards sit one above the other instead.
+ *
+ * Used by links/FriendsPile.astro (canvas) and /links/.
+ */
+import FriendCard from "@/components/links/FriendCard.astro";
+import type { Friend } from "@/lib/friends";
+
+type Props = {
+  friends: Friend[];
+};
+
+const { friends } = Astro.props;
+---
+
+{friends.length > 1 ? (
+  <div class="turns">
+    {friends.map((friend) => (
+      <FriendCard friend={friend} />
+    ))}
+  </div>
+) : (
+  friends.map((friend) => <FriendCard friend={friend} />)
+)}
+
+<style>
+  /* Two cards: each in front for half of TURN (a quick blink between). */
+  .turns {
+    --turn: 1s;
+    display: grid;
+    align-items: stretch;
+  }
+
+  .turns > :global(.friend) {
+    grid-area: 1 / 1;
+    align-content: start;
+    animation: friend-turn var(--turn) linear infinite;
+  }
+
+  .turns > :global(.friend:nth-child(2)) {
+    animation-delay: calc(var(--turn) / -2);
+  }
+
+  .turns:hover > :global(.friend),
+  .turns:focus-within > :global(.friend) {
+    animation-play-state: paused;
+  }
+
+  .turns > :global(.friend:focus-visible) {
+    z-index: 3;
+    animation: none;
+  }
+
+  @keyframes friend-turn {
+    0%,
+    45% {
+      z-index: 2;
+      opacity: 1;
+    }
+
+    50%,
+    95% {
+      z-index: 1;
+      opacity: 0;
+    }
+
+    100% {
+      z-index: 2;
+      opacity: 1;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .turns {
+      gap: 22px;
+    }
+
+    .turns > :global(.friend) {
+      grid-area: auto;
+      animation: none;
+    }
+  }
+</style>

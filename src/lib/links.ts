@@ -24,6 +24,11 @@ export interface FriendLink {
   description: string;
   /** Name on the card, e.g. the blog's title. Unique. */
   name: string;
+  /**
+   * Shares the first spot with the other pinned friend: on the canvas and
+   * /links/ the two cards take turns there. At most two.
+   */
+  pinned?: boolean;
   /** When the link was exchanged: "YYYY-MM-DD" or "YYYY-MM". */
   since?: string;
   /** The friend's site. Must be https. Unique. */
@@ -34,6 +39,8 @@ export interface FriendLink {
 export const CANVAS_FRIENDS = 6;
 export const MAX_NAME_LENGTH = 24;
 export const MAX_DESCRIPTION_LENGTH = 40;
+/** The first spot holds at most this many cards, taking turns. */
+export const MAX_PINNED = 2;
 
 const AVATAR_FILE = /^[a-z0-9][a-z0-9._-]*\.(?:png|jpe?g|webp|avif)$/;
 const SINCE = /^(?<year>\d{4})-(?<month>\d{2})(?:-(?<day>\d{2}))?$/;
@@ -154,7 +161,23 @@ export const linkProblems = (links: readonly FriendLink[]) => {
       messages.push(`${label}：${problem}`);
     }
   }
+  const pinned = links.filter((link) => link.pinned).length;
+  if (pinned > MAX_PINNED) {
+    messages.push(
+      `有 ${pinned} 条 pinned，最多 ${MAX_PINNED} 条（第一个位置轮流显示）`
+    );
+  }
   return messages;
+};
+
+/**
+ * The spots cards go in, in order: the pinned friends together in the first
+ * (they take turns there), then everyone else one per spot, as written.
+ */
+export const friendSlots = <T extends FriendLink>(links: readonly T[]) => {
+  const pinned = links.filter((link) => link.pinned);
+  const rest = links.filter((link) => !link.pinned).map((link) => [link]);
+  return pinned.length > 0 ? [pinned, ...rest] : rest;
 };
 
 /** The list itself, or a build error listing every problem. */

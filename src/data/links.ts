@@ -11,6 +11,10 @@
  *    images from this site). Without one a hand-drawn initial is shown.
  * 3. `bun run build` checks every entry (src/lib/links.ts), then deploy.
  *
+ * `pinned: true` puts a friend in the first spot; with two pinned, their
+ * cards take turns there (canvas and /links/). Keep pinned entries at the
+ * top so the list view, which shows names only, matches.
+ *
  * Plain data (only a type import), so tests can read it directly.
  */
 import type { FriendLink } from "../lib/links.ts";
@@ -27,8 +31,17 @@ export const FRIEND_LINKS: readonly FriendLink[] = [
     avatar: "nk-insights.webp",
     description: "生活骇客、永久学习者、启示工程师、服务端开发。",
     name: "NK's Insights",
+    pinned: true,
     since: "2026-12-28",
     url: "https://insights.nico.wang/",
+  },
+  {
+    avatar: "hikarilan.webp",
+    description: "贺兰星辰的个人博客，记录技术与生活的洞见。",
+    name: "HikariLan's Blog",
+    pinned: true,
+    since: "2026-12-28",
+    url: "https://blog.hikarilan.life/",
   },
   {
     avatar: "thallimega.webp",
@@ -50,13 +63,6 @@ export const FRIEND_LINKS: readonly FriendLink[] = [
     name: "Barren Cat",
     since: "2026-12-28",
     url: "https://barren.cat/",
-  },
-  {
-    avatar: "hikarilan.webp",
-    description: "贺兰星辰的个人博客，记录技术与生活的洞见。",
-    name: "HikariLan's Blog",
-    since: "2026-12-28",
-    url: "https://blog.hikarilan.life/",
   },
   {
     avatar: "llx.webp",
